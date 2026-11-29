@@ -1,4 +1,8 @@
-## New in 1.29.0
+## New in 1.29.1
+
+- Fixes *Copy image to clipboard* in the Windows app ("This browser didn't allow copying the image").
+
+## In 1.29.0
 
 - **Candela is now Baizak Charts.** Updating keeps your charts, alerts, scripts and settings (they stay in the same folder). Quit the old app from the tray icon before running the new installer.
 - **Copy a chart image to the clipboard**: the camera button now offers *Copy image to clipboard* (Alt+S), to paste straight into Telegram or any chat, and *Save image* (Alt+Shift+S) as before.

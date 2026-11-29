@@ -4,7 +4,7 @@
  * window keeps Baizak Charts running in the system tray, so alerts keep working; quit from the tray icon.
  * Alerts appear as Windows notifications (and on your phone/chat if you set that up in Alerts → Server). */
 'use strict';
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard, ClipboardItem } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -78,8 +78,17 @@ async function boot() {
   server.events.on('fired', (ev) => notify(ev.message));
   ipcMain.on('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
   ipcMain.on('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
-  ipcMain.on('candela:copy-image', (e, url) => { // chart snapshots, to paste into a chat
-    try { const img = nativeImage.createFromDataURL(String(url)); if (img.isEmpty()) throw new Error('empty'); clipboard.writeImage(img); e.returnValue = true; } catch (err) { e.returnValue = false; }
+  // chart snapshots, to paste into a chat. Electron 45 replaced clipboard.writeImage with the web-style
+  // clipboard.write([new ClipboardItem(…)]); older versions still have writeImage.
+  ipcMain.handle('candela:copy-image', async (_e, url) => {
+    const m = /^data:image\/png;base64,(.+)$/.exec(String(url));
+    if (!m) return false;
+    const png = Buffer.from(m[1], 'base64');
+    try {
+      if (typeof clipboard.writeImage === 'function') clipboard.writeImage(nativeImage.createFromBuffer(png));
+      else await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]);
+      return true;
+    } catch (err) { console.error('copy image:', err); return false; }
   });
 
   createTray();

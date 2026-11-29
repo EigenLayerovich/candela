@@ -5,5 +5,5 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('candelaDesktop', {
   notify: (message) => ipcRenderer.send('candela:notify', String(message)),
   version: String(ipcRenderer.sendSync('candela:version') || ''),
-  copyImage: (dataUrl) => !!ipcRenderer.sendSync('candela:copy-image', String(dataUrl)),
+  copyImage: (dataUrl) => ipcRenderer.invoke('candela:copy-image', String(dataUrl)), // resolves true when copied
 });

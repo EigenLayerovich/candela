@@ -5083,8 +5083,9 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
 
   // ---- "a new version is available": compare with the latest release on GitHub
   // Only where the version is known: the Windows app, or the page served by node server.js.
-  const RELEASES = 'https://github.com/EigenLayerovich/candela/releases/latest';
-  const RELEASES_API = 'https://api.github.com/repos/EigenLayerovich/candela/releases/latest';
+  // the repository is being renamed from candela to baizak-charts: ask under the new name, then the old one
+  const RELEASES = 'https://github.com/EigenLayerovich/baizak-charts/releases/latest';
+  const RELEASES_APIS = ['https://api.github.com/repos/EigenLayerovich/baizak-charts/releases/latest', 'https://api.github.com/repos/EigenLayerovich/candela/releases/latest'];
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
   const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
   let updateShown = null;
@@ -5093,11 +5094,13 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     const mine = desktop || srv.appVersion;
     if (!mine || PREVIEW) return;
     let rel;
-    try {
-      const r = await fetch(RELEASES_API, { headers: { accept: 'application/vnd.github+json' } });
-      if (!r.ok) return;
-      rel = await r.json();
-    } catch (e) { return; } // offline: try again later
+    for (const url of RELEASES_APIS) {
+      try {
+        const r = await fetch(url, { headers: { accept: 'application/vnd.github+json' } });
+        if (r.ok) { rel = await r.json(); break; }
+      } catch (e) { return; } // offline: try again later
+    }
+    if (!rel) return;
     const latest = String(rel.tag_name || '').replace(/^v/, '');
     if (!latest || !newer(latest, mine) || lsGet('candela.skipVersion') === latest || updateShown === latest) return;
     updateShown = latest;
@@ -5617,9 +5620,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   async function copySnapshot() {
     const cv = layoutImage();
     try {
-      // the Windows app copies through Windows itself; a browser through its clipboard
-      if (window.candelaDesktop && window.candelaDesktop.copyImage) { if (!window.candelaDesktop.copyImage(cv.toDataURL('image/png'))) throw new Error('not copied'); }
-      else {
+      // the Windows app copies through Windows itself; a browser (or the app, if that fails) through the page's clipboard
+      let done = false;
+      if (window.candelaDesktop && window.candelaDesktop.copyImage) { try { done = !!(await window.candelaDesktop.copyImage(cv.toDataURL('image/png'))); } catch (e) { done = false; } }
+      if (!done) {
         if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('no clipboard');
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((res) => cv.toBlob(res, 'image/png')) })]);
       }

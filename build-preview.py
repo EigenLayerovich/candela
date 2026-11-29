@@ -1,4 +1,4 @@
-"""Bundle Candela into one self-contained HTML file (used for the hosted preview)."""
+"""Bundle Baizak Charts into one self-contained HTML file (used for the hosted preview)."""
 import re, pathlib, sys
 root = pathlib.Path(__file__).parent
 html = (root / 'index.html').read_text()
@@ -6,7 +6,7 @@ css = (root / 'css/style.css').read_text()
 body = re.search(r'<body>(.*?)</body>', html, re.S).group(1)
 body = re.sub(r'\s*<script src="[^"]+"></script>', '', body)
 scripts = ''.join(f'<script>\n{(root / "js" / n).read_text()}\n</script>\n' for n in ['indicators.js', 'data.js', 'exchanges.js', 'ibkr.js', 'derivs.js', 'screener.js', 'flowrec.js', 'drawings.js', 'chart.js', 'script.js', 'alerts-core.js', 'backtest.js', 'paper.js', 'app.js'])
-out = f"""<title>Candela Charts</title>
+out = f"""<title>Baizak Charts</title>
 <style>
 {css}
 html, body {{ height: 100%; }}

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/* Candela alert server.
+/* Baizak Charts alert server.
  *
  *   node server.js            → open http://localhost:8000
  *
- * Serves the Candela app and runs your alerts around the clock, even with the browser closed:
+ * Serves the Baizak Charts app and runs your alerts around the clock, even with the browser closed:
  * price alerts and alerts on custom-script markers, for crypto (Binance) and for stocks, ETFs and forex
  * (Twelve Data, using the free API key you enter in the app). Fired alerts are sent to ntfy (phone push),
- * Telegram and/or a webhook (Discord, Slack, anything), and shown in any open Candela tab.
+ * Telegram and/or a webhook (Discord, Slack, anything), and shown in any open Baizak Charts tab.
  *
  * No dependencies: Node 18 or newer. It reuses the app's own indicator, script and alert code
  * (js/*.js), so alerts behave exactly like they do in the browser.
@@ -25,7 +25,7 @@ const crypto = require('crypto');
 const { EventEmitter } = require('events');
 
 if (typeof fetch !== 'function') {
-  console.error('Candela server needs Node.js 18 or newer (for built-in fetch). You have ' + process.version + '.');
+  console.error('Baizak Charts server needs Node.js 18 or newer (for built-in fetch). You have ' + process.version + '.');
   process.exit(1);
 }
 
@@ -86,7 +86,7 @@ function compileScript(sc) {
 }
 
 // ---------------------------------------------------------------------- notifications
-async function notifyAll(settings, message, { title = 'Candela alert', fetchImpl = fetch, channels = null } = {}) {
+async function notifyAll(settings, message, { title = 'Baizak Charts alert', fetchImpl = fetch, channels = null } = {}) {
   const jobs = [];
   const opts = (o) => ({ ...o, signal: AbortSignal.timeout(10000) });
   const want = (c) => !Array.isArray(channels) || channels.includes(c);
@@ -703,7 +703,7 @@ async function handleApi(req, res, url) {
     return send(res, 200, publicSettings());
   }
   if (p === '/api/test-notify' && m === 'POST') {
-    const results = await notifyAll(db.settings, '🔔 Test from Candela: notifications are working.');
+    const results = await notifyAll(db.settings, '🔔 Test from Baizak Charts: notifications are working.');
     return send(res, 200, { results });
   }
   return send(res, 404, { error: 'Not found' });
@@ -761,7 +761,7 @@ function start(opts = {}) {
       const port = server.address().port;
       if (!opts.quiet) {
         const shown = HOST === '127.0.0.1' || HOST === '::1' ? 'localhost' : HOST;
-        log(`Candela is running at http://${shown}:${port}`);
+        log(`Baizak Charts is running at http://${shown}:${port}`);
         log(`${db.alerts.filter((a) => a.active).length} active alert(s); notifications: ${channelsConfigured().join(', ') || 'none set up yet (open the app → Alerts → Server)'}`);
         log('Leave this running to keep alerts working with the browser closed. Ctrl+C to stop.');
       }

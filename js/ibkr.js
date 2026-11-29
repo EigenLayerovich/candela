@@ -1,4 +1,4 @@
-// Interactive Brokers in the browser: everything goes through Candela's server, which talks to
+// Interactive Brokers in the browser: everything goes through the Baizak Charts server, which talks to
 // IB Gateway on this computer (see ibkr.js next to server.js). Read-only: charts, quotes and search.
 (function (root) {
   'use strict';
@@ -9,13 +9,13 @@
   const ibParse = (sym) => { const m = RE.exec(sym || ''); return m ? { secType: m[1], label: m[2], conId: +m[3] } : null; };
 
   const token = () => { try { return localStorage.getItem('candela.serverToken') || ''; } catch (e) { return ''; } };
-  // only a page served by Candela's server can reach IB Gateway
+  // only a page served by the Baizak Charts server can reach IB Gateway
   const served = () => {
     if (typeof location === 'undefined' || location.protocol === 'file:') return false;
     const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     return !(nav && Array.isArray(nav.serverTiming) && !nav.serverTiming.some((e) => e.name === 'candela'));
   };
-  const NEEDS_SERVER = 'Interactive Brokers works in the Candela Windows app, or when Candela is opened from its server (node server.js).';
+  const NEEDS_SERVER = 'Interactive Brokers works in the Baizak Charts Windows app, or when Baizak Charts is opened from its server (node server.js).';
 
   async function api(method, path, body) {
     if (!served()) throw Object.assign(new Error(NEEDS_SERVER), { fatal: true, needsServer: true });
@@ -24,7 +24,7 @@
     const t = token();
     if (t) headers.authorization = 'Bearer ' + t;
     let r;
-    try { r = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { throw new Error('Could not reach Candela’s server'); }
+    try { r = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch (e) { throw new Error('Could not reach the Baizak Charts server'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), { status: r.status, fatal: !!j.fatal || r.status === 404 });
     return j;
@@ -59,7 +59,7 @@
         onStatus && onStatus(st === 'error' ? 'reconnecting' : st, msg || undefined);
       } catch (err) { /* ignore */ }
     });
-    es.onerror = () => { onStatus && onStatus('reconnecting', 'Lost the connection to Candela’s server'); };
+    es.onerror = () => { onStatus && onStatus('reconnecting', 'Lost the connection to the Baizak Charts server'); };
     return () => es.close();
   }
 

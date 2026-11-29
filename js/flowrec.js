@@ -1,4 +1,4 @@
-/* Candela — trades and order books recorded for the chart:
+/* Baizak Charts — trades and order books recorded for the chart:
  *  - footprint candles: buy and sell volume at each price of each candle, from the live trades, plus
  *    Binance's recent trade history (other exchanges only publish their latest trades, so their
  *    footprint fills in from when the chart is opened);

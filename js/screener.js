@@ -1,8 +1,8 @@
-/* Candela — screener: every perpetual on one exchange with price, volume, open interest and funding
+/* Baizak Charts — screener: every perpetual on one exchange with price, volume, open interest and funding
  * metrics, filters (presets) and a market matrix. Prices, 24h volume, funding and open interest come
  * in one request per exchange; the hourly numbers (1h change, relative volume, RSI, open interest
  * change) from each market's 15-minute candles and hourly open interest, for the busiest markets.
- * Hyperliquid publishes no open-interest history: Candela keeps its own samples (every 5 minutes
+ * Hyperliquid publishes no open-interest history: Baizak Charts keeps its own samples (every 5 minutes
  * while the screener is open), so its OI change appears after an hour. */
 (function (root) {
   'use strict';

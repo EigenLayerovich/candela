@@ -1,4 +1,4 @@
-/* Candela — derivatives data: open interest, funding rates and long/short ratios over time, live
+/* Baizak Charts — derivatives data: open interest, funding rates and long/short ratios over time, live
  * liquidations, and funding rates across exchanges.
  *
  * For a perpetual futures chart the data comes from its own exchange where it publishes it; for anything

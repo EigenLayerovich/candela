@@ -1,8 +1,9 @@
-/* What the page can ask of the desktop app: show a Windows notification, and which version it is. */
+/* What the page can ask of the desktop app: show a Windows notification, which version it is, and copy an image. */
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('candelaDesktop', {
   notify: (message) => ipcRenderer.send('candela:notify', String(message)),
   version: String(ipcRenderer.sendSync('candela:version') || ''),
+  copyImage: (dataUrl) => !!ipcRenderer.sendSync('candela:copy-image', String(dataUrl)),
 });

@@ -1,4 +1,4 @@
-/* Candela — market data.
+/* Baizak Charts — market data.
  * Live crypto data from Binance's public market-data endpoints (no API key needed), stocks, ETFs and
  * forex from Twelve Data (free API key), a deterministic demo feed for offline use, and a CSV importer. */
 (function () {

@@ -1,4 +1,4 @@
-/* Candela — technical indicators.
+/* Baizak Charts — technical indicators.
  * Every indicator is a pure function of the bar array; outputs are arrays aligned
  * with the bars (NaN where the value is undefined). */
 (function () {

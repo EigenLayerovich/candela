@@ -1,4 +1,4 @@
-/* Candela — paper trading: a practice account with virtual money.
+/* Baizak Charts — paper trading: a practice account with virtual money.
  *
  * One position per symbol (buying while short reduces the short, as on most trading platforms). Orders:
  * market (fills at once at the last price), limit (buy at or below / sell at or above a price) and stop

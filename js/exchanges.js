@@ -1,4 +1,4 @@
-/* Candela — more crypto exchanges: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex,
+/* Baizak Charts — more crypto exchanges: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex,
  * Hyperliquid (perpetuals and spot), plus Binance and Bybit perpetual futures (Binance spot lives in data.js).
  *
  * Symbols are written EXCHANGE:BASE/QUOTE, e.g. "KRAKEN:BTC/USD", "KUCOIN:ETH/USDT". Every exchange gets
@@ -7,13 +7,13 @@
  * smaller candles, so every exchange supports every timeframe.
  *
  * Browser access: most exchanges allow web pages to call them. KuCoin, MEXC and Bitfinex don't, so they go through
- * Candela's server (the Windows app and `node server.js` have one); Bybit is tried directly first. */
+ * the Baizak Charts server (the Windows app and `node server.js` have one); Bybit is tried directly first. */
 (function (root) {
   'use strict';
   const MD = root.MarketData;
   const TF = MD.TF;
   const inBrowser = typeof document !== 'undefined';
-  let proxyBase = null; // e.g. "/api/proxy" when the page is served by Candela's server
+  let proxyBase = null; // e.g. "/api/proxy" when the page is served by the Baizak Charts server
   let proxyToken = '';
 
   const err = (msg, extra) => Object.assign(new Error(msg), extra || {});
@@ -33,12 +33,12 @@
   async function get(ex, url) {
     if (!inBrowser || ex.cors === true) return readJSON(await fetch(url), ex);
     if (ex.cors === false) {
-      if (!proxyBase) throw err(`${ex.name} doesn't let web pages load its data directly. Use the Candela Windows app, or open Candela from node server.js.`, { fatal: true, needsServer: true });
+      if (!proxyBase) throw err(`${ex.name} doesn't let web pages load its data directly. Use the Baizak Charts Windows app, or open Baizak Charts from node server.js.`, { fatal: true, needsServer: true });
       return readJSON(await viaProxy(url), ex);
     }
     // not sure: try directly, then through the server
     try { return await readJSON(await fetch(url), ex); } catch (e) {
-      if (!proxyBase && e instanceof TypeError) throw err(`Couldn't load ${ex.name} data here: it may not allow web pages, or blocks your region. The Candela Windows app can try through its own connection.`, { needsServer: true });
+      if (!proxyBase && e instanceof TypeError) throw err(`Couldn't load ${ex.name} data here: it may not allow web pages, or blocks your region. The Baizak Charts Windows app can try through its own connection.`, { needsServer: true });
       if (!proxyBase || (e.fatal && !e.geo)) throw e;
       return readJSON(await viaProxy(url), ex);
     }
@@ -271,11 +271,11 @@
   };
 
   // ---------------------------------------------------------------- Kraken
-  // Kraken calls Bitcoin XBT and Dogecoin XDG; Candela uses BTC and DOGE (Kraken's newer API does too).
+  // Kraken calls Bitcoin XBT and Dogecoin XDG; Baizak Charts uses BTC and DOGE (Kraken's newer API does too).
   const KR_NAMES = { XBT: 'BTC', XDG: 'DOGE' };
   const KRAKEN = {
     id: 'KRAKEN', name: 'Kraken', tag: 'KR', cors: true, quotes: ['USD', 'USDT', 'USDC', 'EUR'], rest: 'https://api.kraken.com',
-    // (Kraken's own weekly candles start on Thursdays; Candela builds Monday weeks from daily candles)
+    // (Kraken's own weekly candles start on Thursdays; Baizak Charts builds Monday weeks from daily candles)
     tfs: { '1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440 },
     historyNote: 'Kraken only provides the latest 720 candles for each timeframe.',
     ok(j) { if (j.error && j.error.length) throw err(`Kraken: ${j.error.join(', ')}`, { fatal: /Unknown asset pair|Invalid/i.test(j.error.join(' ')) }); return j.result; },
@@ -474,7 +474,7 @@
   };
 
   // ---------------------------------------------------------------- MEXC
-  // Its live feed needs a binary decoder, so Candela refreshes the latest candles every 3 seconds instead.
+  // Its live feed needs a binary decoder, so Baizak Charts refreshes the latest candles every 3 seconds instead.
   const MEXC = {
     id: 'MEXC', name: 'MEXC', tag: 'MX', cors: false, rest: 'https://api.mexc.com',
     tfs: { '1m': '1m', '5m': '5m', '15m': '15m', '30m': '30m', '1h': '60m', '4h': '4h', '1d': '1d', '1w': '1W' },
@@ -713,7 +713,7 @@
   // ---------------------------------------------------------------- HTX (Huobi)
   const HTX = {
     id: 'HTX', name: 'HTX', tag: 'HX', cors: true, rest: 'https://api.huobi.pro',
-    // HTX's own daily and weekly candles start at midnight in Singapore (16:00 UTC), so Candela builds
+    // HTX's own daily and weekly candles start at midnight in Singapore (16:00 UTC), so Baizak Charts builds
     // UTC days and Monday weeks from its 4-hour candles instead
     tfs: { '1m': '1min', '5m': '5min', '15m': '15min', '30m': '30min', '1h': '60min', '4h': '4hour' },
     historyNote: 'HTX only provides the latest 2,000 candles for each timeframe (daily and weekly charts are built from 4-hour candles: about 330 days).',
@@ -1162,7 +1162,7 @@
         out.emit();
       } catch (e) {
         if (stopped) return;
-        // no snapshot here (blocked, or a web page without Candela's server): the top 20 levels, refreshed by the exchange
+        // no snapshot here (blocked, or a web page without the Baizak Charts server): the top 20 levels, refreshed by the exchange
         if (stopWs) stopWs();
         stopWs = socket(wsTop, {
           onOpen: () => {},

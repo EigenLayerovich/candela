@@ -1,10 +1,10 @@
-/* Candela for Windows (Electron).
+/* Baizak Charts for Windows (Electron).
  *
- * Runs the Candela alert server (server.js) inside the app and shows the app in a window. Closing the
- * window keeps Candela running in the system tray, so alerts keep working; quit from the tray icon.
+ * Runs the Baizak Charts alert server (server.js) inside the app and shows the app in a window. Closing the
+ * window keeps Baizak Charts running in the system tray, so alerts keep working; quit from the tray icon.
  * Alerts appear as Windows notifications (and on your phone/chat if you set that up in Alerts → Server). */
 'use strict';
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -14,6 +14,10 @@ const ROOT = path.join(__dirname, '..');
 const icon = (name) => path.join(__dirname, 'icons', name);
 
 let win = null, tray = null, server = null, port = null, quitting = false, stopping = false;
+
+// Your charts, alerts and settings stay in the folder earlier versions used (%APPDATA%\Candela; the app
+// was called Candela before 1.29), so nothing is lost with the new name.
+app.setPath('userData', path.join(app.getPath('appData'), 'Candela'));
 
 // ---------------------------------------------------------------- preferences (window size, tray options)
 const prefsFile = () => path.join(app.getPath('userData'), 'desktop-prefs.json');
@@ -34,21 +38,33 @@ if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
 // creates the shortcut; the portable version creates one here. Either way, make sure the ID is set.
 function ensureStartMenuShortcut() {
   if (process.platform !== 'win32') return;
-  const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Candela.lnk');
+  const lnk = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Baizak Charts.lnk');
   const target = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath; // portable: the .exe you ran, not its temp copy
   try {
     let cur = null;
     try { cur = shell.readShortcutLink(lnk); } catch (e) { /* no shortcut yet */ }
-    if (!cur) shell.writeShortcutLink(lnk, 'create', { target, appUserModelId: APP_ID, description: 'Candela charts and alerts', icon: target, iconIndex: 0 });
+    if (!cur) shell.writeShortcutLink(lnk, 'create', { target, appUserModelId: APP_ID, description: 'Baizak Charts: charts and alerts', icon: target, iconIndex: 0 });
     else if (cur.appUserModelId !== APP_ID || (process.env.PORTABLE_EXECUTABLE_FILE && cur.target !== target)) {
       shell.writeShortcutLink(lnk, 'update', { target: process.env.PORTABLE_EXECUTABLE_FILE ? target : cur.target, appUserModelId: APP_ID });
     }
   } catch (e) { /* notifications may not show, everything else works */ }
 }
 
+// "Start with Windows" from before the rename points at the old program file: point it here
+function moveLoginItem() {
+  if (process.platform !== 'win32') return;
+  try {
+    const cur = app.getLoginItemSettings(loginItem());
+    if (cur.openAtLogin) return;
+    const stale = (cur.launchItems || []).find((x) => x.name === APP_ID && x.path && !fs.existsSync(x.path));
+    if (stale && stale.enabled !== false) app.setLoginItemSettings({ ...loginItem(), openAtLogin: true });
+  } catch (e) { /* the tray menu can turn it on again */ }
+}
+
 async function boot() {
   loadPrefs();
   ensureStartMenuShortcut();
+  moveLoginItem();
   Menu.setApplicationMenu(null);
   // the alert server keeps its data in the user's app-data folder, not next to the program
   server = require(path.join(ROOT, 'server.js'));
@@ -62,6 +78,9 @@ async function boot() {
   server.events.on('fired', (ev) => notify(ev.message));
   ipcMain.on('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
   ipcMain.on('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
+  ipcMain.on('candela:copy-image', (e, url) => { // chart snapshots, to paste into a chat
+    try { const img = nativeImage.createFromDataURL(String(url)); if (img.isEmpty()) throw new Error('empty'); clipboard.writeImage(img); e.returnValue = true; } catch (err) { e.returnValue = false; }
+  });
 
   createTray();
   const hidden = process.argv.includes('--hidden'); // started with Windows: stay in the tray
@@ -69,7 +88,7 @@ async function boot() {
 }
 
 function fail(e) {
-  dialog.showErrorBox('Candela could not start', e.message || String(e));
+  dialog.showErrorBox('Baizak Charts could not start', e.message || String(e));
   app.exit(1);
 }
 
@@ -77,7 +96,7 @@ function fail(e) {
 function createWindow(show) {
   const b = prefs.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow({
-    ...b, minWidth: 720, minHeight: 480, show: false, title: 'Candela', backgroundColor: '#0F1218',
+    ...b, minWidth: 720, minHeight: 480, show: false, title: 'Baizak Charts', backgroundColor: '#0F1218',
     icon: icon('icon-256.png'), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -115,7 +134,7 @@ function createWindow(show) {
   win.on('resize', remember);
   win.on('move', remember);
 
-  // closing the window keeps Candela (and your alerts) running in the tray
+  // closing the window keeps Baizak Charts (and your alerts) running in the tray
   win.on('close', (e) => {
     if (quitting || !prefs.closeToTray) return;
     e.preventDefault();
@@ -123,7 +142,7 @@ function createWindow(show) {
     if (!prefs.trayHintShown) {
       prefs.trayHintShown = true;
       savePrefs();
-      notify('Candela is still running in the system tray, so your alerts keep working. Right-click the tray icon to quit.', 'Candela keeps running');
+      notify('Baizak Charts is still running in the system tray, so your alerts keep working. Right-click the tray icon to quit.', 'Baizak Charts keeps running');
     }
   });
   win.on('closed', () => { win = null; });
@@ -140,7 +159,7 @@ function showWindow() {
 function createTray() {
   const img = nativeImage.createFromPath(icon('tray-32.png')).resize({ width: 16, height: 16 });
   tray = new Tray(img);
-  tray.setToolTip('Candela: charts and alerts');
+  tray.setToolTip('Baizak Charts: charts and alerts');
   tray.on('click', showWindow);
   tray.on('double-click', showWindow);
   refreshTrayMenu();
@@ -153,7 +172,7 @@ const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process
 function refreshTrayMenu() {
   const login = app.getLoginItemSettings(loginItem());
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Candela', click: showWindow },
+    { label: 'Open Baizak Charts', click: showWindow },
     { type: 'separator' },
     {
       label: 'Keep running when the window is closed', type: 'checkbox', checked: prefs.closeToTray,
@@ -164,12 +183,12 @@ function refreshTrayMenu() {
       click: (item) => { app.setLoginItemSettings({ ...loginItem(), openAtLogin: item.checked }); refreshTrayMenu(); },
     },
     { type: 'separator' },
-    { label: 'Quit Candela', click: () => { quitting = true; app.quit(); } },
+    { label: 'Quit Baizak Charts', click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
 // ---------------------------------------------------------------- notifications
-function notify(body, title = 'Candela alert') {
+function notify(body, title = 'Baizak Charts alert') {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body: body.replace(/^🔔 /, ''), icon: icon('icon-256.png') });
   n.on('click', showWindow);

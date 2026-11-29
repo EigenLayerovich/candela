@@ -1,4 +1,4 @@
-# Candela Charts
+# Baizak Charts
 
 A free, self-hosted charting app: live crypto, stocks, ETFs and forex, candles, drawing tools,
 price alerts and **every indicator unlocked** — no account, no subscription, no limits
@@ -8,28 +8,28 @@ on how many indicators you stack.
 
 Download one of these and run it:
 
-- **Candela-Setup-1.0.0.exe**: installer (recommended). Installs for your user only, no administrator
+- **Baizak-Charts-Setup-1.0.0.exe**: installer (recommended). Installs for your user only, no administrator
   rights needed. Adds Start menu and desktop shortcuts and an entry under *Settings → Apps* to
   uninstall it.
-- **Candela-1.0.0-portable.exe**: a single file you can run from anywhere (it starts a bit slower,
+- **Baizak-Charts-1.0.0-portable.exe**: a single file you can run from anywhere (it starts a bit slower,
   since it unpacks itself each time).
 
 Windows 10 or 11, 64-bit.
 
 **"Windows protected your PC".** The app isn't signed with a paid code-signing certificate, so
 Windows SmartScreen warns the first time. Click *More info → Run anyway*. (Signing certificates cost
-money every year, which is the kind of subscription Candela is meant to avoid.)
+money every year, which is the kind of subscription Baizak Charts is meant to avoid.)
 
-The Windows app has the alert server built in, so alerts run while Candela is open:
+The Windows app has the alert server built in, so alerts run while Baizak Charts is open:
 
-- **Closing the window keeps Candela running** in the system tray (bottom-right, near the clock), so
-  alerts keep working. Click the tray icon to open it again; right-click it → *Quit Candela* to exit.
-- Right-click the tray icon → **Start with Windows** to have alerts running after you log in (Candela
+- **Closing the window keeps Baizak Charts running** in the system tray (bottom-right, near the clock), so
+  alerts keep working. Click the tray icon to open it again; right-click it → *Quit Baizak Charts* to exit.
+- Right-click the tray icon → **Start with Windows** to have alerts running after you log in (Baizak Charts
   starts quietly in the tray).
 - Alerts show up as **Windows notifications**, and on your phone or in chat if you set that up under
   *Alerts → Server*.
-- Your charts, alerts, scripts and settings are stored in `%APPDATA%\Candela`. Uninstalling asks
-  whether to delete them too.
+- Your charts, alerts, scripts and settings are stored in `%APPDATA%\Candela` (the app was called Candela
+  before 1.29; the folder kept its name so nothing is lost). Uninstalling asks whether to delete them too.
 - Keys: F11 full screen, Ctrl+R reload, F12 developer tools.
 
 **Where to get it.** Every push to `main` builds the app on GitHub's Windows machines, tests it
@@ -52,7 +52,7 @@ node server.js
 ```
 
 For Interactive Brokers data, install the server's one library first (`npm install --omit=dev` in
-the Candela folder). Everything else works without it.
+the Baizak Charts folder). Everything else works without it.
 
 Then open http://localhost:8000.
 
@@ -78,7 +78,7 @@ your existing alerts and scripts move to the server automatically.
 
 Each alert can use all of them or only some (*Notify via* in the alert's options).
 
-Open Candela tabs also show fired alerts. Alerts on simulated (DEMO) or imported CSV data stay in the
+Open Baizak Charts tabs also show fired alerts. Alerts on simulated (DEMO) or imported CSV data stay in the
 browser, since only the browser has that data. If the server stops, open tabs take over until it is
 back and then hand over what happened.
 
@@ -93,7 +93,7 @@ On Linux you can run it as a service, `~/.config/systemd/user/candela.service`:
 
 ```ini
 [Unit]
-Description=Candela charts and alerts
+Description=Baizak Charts: charts and alerts
 
 [Service]
 WorkingDirectory=%h/candela
@@ -150,7 +150,7 @@ KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex** spot markets: public
   last price, 24h change and the difference from the chart you're looking at, refreshed every 15
   seconds. Click a row to open that market. Handy for spotting premiums and gaps between exchanges.
 - **Every timeframe works everywhere.** Where an exchange lacks one (Coinbase has no 4H, Kraken no 2H,
-  Gate.io no 2H or weekly; HTX's daily candles start at 16:00 UTC, so its days and weeks are built too), Candela builds it from smaller candles. Weeks start on Monday on every exchange.
+  Gate.io no 2H or weekly; HTX's daily candles start at 16:00 UTC, so its days and weeks are built too), Baizak Charts builds it from smaller candles. Weeks start on Monday on every exchange.
 - **Live updates**: WebSocket on Bybit, OKX, Bitget, Gate.io, HTX, Kraken and Bitfinex; Coinbase builds the current candle from live trades;
   KuCoin and MEXC refresh every 3–4 seconds.
 - **Alerts** (price, conditions, drawn lines and script markers) work on every exchange, in the browser and on the alert server.
@@ -158,13 +158,13 @@ KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex** spot markets: public
 Things to know:
 
 - **KuCoin, MEXC and Bitfinex** don't let web pages load their data, so they work in the **Windows app** or when
-  you open Candela from `node server.js` (the server relays their public market data, nothing else). In a
+  you open Baizak Charts from `node server.js` (the server relays their public market data, nothing else). In a
   plain browser tab it says so.
 - **Bybit** blocks some countries, including the US. Where it's blocked, the search and the panel say
   so; elsewhere it works like the others.
 - **Kraken** only gives the latest 720 candles of each timeframe (e.g. 30 days of 1H), and **HTX** the
   latest 2,000 (daily and weekly charts reach back about 330 days), so you can't scroll back further there.
-- Bitfinex calls Tether **UST** and USD Coin **UDC**; Candela shows them as USDT and USDC.
+- Bitfinex calls Tether **UST** and USD Coin **UDC**; Baizak Charts shows them as USDT and USDC.
 - Coinbase's candle history can lag a minute behind; the live feed fills in the current candle.
 
 
@@ -181,13 +181,13 @@ timeframe (custom ones too), indicators, watchlist, comparisons, alerts.
   the premium of the perpetual over spot at a glance.
 - Both exchanges block some countries, including the US. Where they're blocked, the search and the panel
   say so.
-- If the live feed stops (some networks block it), Candela switches to refreshing every 4 seconds.
+- If the live feed stops (some networks block it), Baizak Charts switches to refreshing every 4 seconds.
 
 ### Stocks, forex, metals and commodities on crypto exchanges
 
 Many crypto exchanges list **perpetuals that track stocks, ETFs, stock indices, currencies, metals and
 energy** (USDT-settled, trading around the clock), and some list **tokenized stocks** (xStocks such as
-TSLAX, Ondo tokens such as TSLAON). Candela charts them all, live and free, from Binance Futures,
+TSLAX, Ondo tokens such as TSLAON). Baizak Charts shows them all, live and free, from Binance Futures,
 Hyperliquid (HIP-3 markets), Bitget, OKX, Gate.io and MEXC Futures (MEXC needs the Windows app or
 `node server.js`), with funding, mark and index price and open interest under the title.
 
@@ -228,7 +228,7 @@ Pick the *Hyperliquid* chip in the symbol search for its perpetuals, or *Hyperli
   and the bid/ask balance; group prices by 1, 2, 5, 10, 100…) and a **Trades** tab with every trade as it
   happens (buys green, sells red, big trades highlighted from a size you pick, and the last minute's buy
   and sell volume). Sizes in the coin or in dollars. Click a price in the book to place a paper order there.
-- Hyperliquid limits how many requests one computer makes per minute; if a burst hits the limit, Candela
+- Hyperliquid limits how many requests one computer makes per minute; if a burst hits the limit, Baizak Charts
   waits a moment and tries again.
 
 ## Stocks, ETFs and forex
@@ -238,7 +238,7 @@ There are two sources, and the symbol search shows both.
 ### Binance bStocks: free, live, no key
 
 Binance lists about 110 tokenized US stocks and ETFs ("bStocks", e.g. `NVDAB`, `TSLAB`, `AAPLB`, `SPYB`,
-`QQQB`), each backed 1:1 by a real share. They trade as ordinary Binance pairs, so Candela charts them
+`QQQB`), each backed 1:1 by a real share. They trade as ordinary Binance pairs, so Baizak Charts charts them
 like crypto: live over WebSocket, every timeframe, no key and no request limits. Search for the ticker
 (`NVDA`) and pick the *bStocks* result.
 
@@ -253,7 +253,7 @@ What to keep in mind (measured for AAPL over six weeks):
 - **History** starts at the Binance listing (mid-2026), so long averages like a 200-day MA aren't
   available yet.
 - Only the listed tickers are covered. Binance restricts *trading* bStocks in some countries (including
-  the US); the market data Candela reads is public.
+  the US); the market data Baizak Charts reads is public.
 
 ### Twelve Data: the real exchange data (free key)
 
@@ -261,14 +261,14 @@ For the actual exchange prices and volume, any US stock or ETF, forex, and decad
 [Twelve Data](https://twelvedata.com/pricing). Its free plan needs an API key:
 
 1. Sign up at twelvedata.com (free) and copy your API key from the dashboard.
-2. In Candela, search for a stock (e.g. `AAPL`, `SPY`, `EUR/USD`) and pick it; the first time, Candela
+2. In Baizak Charts, search for a stock (e.g. `AAPL`, `SPY`, `EUR/USD`) and pick it; the first time, Baizak Charts
    asks for the key (also under *Symbol search → Stock data…*). *Check key* confirms it works.
 3. Just trying it out? *Use the demo key* works for AAPL and EUR/USD only.
 
 Stocks work everywhere crypto does: multi-chart layouts, indicators and scripts, comparison (e.g. AAPL
 vs BTC), the watchlist, and alerts, including on the alert server.
 
-**About the free plan.** It allows 8 requests a minute and 800 a day, so Candela budgets them:
+**About the free plan.** It allows 8 requests a minute and 800 a day, so Baizak Charts budgets them:
 
 - Loading a chart or older history costs one request (up to 5,000 bars).
 - Open stock charts refresh every minute or two while the market is open (the status at the top
@@ -285,9 +285,9 @@ is meant for personal use.
 
 ### Interactive Brokers (your IBKR account, through IB Gateway)
 
-With an Interactive Brokers account, Candela can chart stocks, ETFs, indices, futures, forex and
+With an Interactive Brokers account, Baizak Charts can chart stocks, ETFs, indices, futures, forex and
 metals with IBKR's data, live. It works in the Windows app or with `node server.js`, on the computer
-where IB Gateway runs. Candela only reads prices: it connects to IB Gateway's API, never sees your
+where IB Gateway runs. Baizak Charts only reads prices: it connects to IB Gateway's API, never sees your
 password, and has no way to place orders (tick *Read-Only API* to be sure).
 
 1. Install **IB Gateway** (the "stable" version) from interactivebrokers.com. Start it and log in with
@@ -297,7 +297,7 @@ password, and has no way to place orders (tick *Read-Only API* to be sure).
    the same page). IB Gateway's API is always on; in TWS also tick *Enable ActiveX and Socket Clients*.
 3. *Configure → Settings → Lock and Exit*: choose **Auto restart**, so it survives IBKR's daily restart
    (you log in again once a week).
-4. In Candela: *Symbol search → Interactive Brokers…* (or *Alert server → Interactive Brokers*): tick
+4. In Baizak Charts: *Symbol search → Interactive Brokers…* (or *Alert server → Interactive Brokers*): tick
    *Use Interactive Brokers* and *Save & test*. Then search under the **Interactive Brokers** tab, or
    under Stocks, Forex, Metals and Commodities, where IBKR results come first.
 
@@ -311,7 +311,7 @@ Snapshot and Futures Value Bundle" in Client Portal (about $10 a month, waived w
 commissions); futures need their exchange's subscription.
 
 **Limits.** IBKR allows about 60 history requests every 10 minutes and usually 100 live symbols at
-once (watchlist rows count); Candela queues and caches requests. You can only be logged in to IBKR in
+once (watchlist rows count); Baizak Charts queues and caches requests. You can only be logged in to IBKR in
 one place: logging in on your phone or in TWS with the same username logs IB Gateway out. A second
 username for the same account avoids that. TWS works instead of IB Gateway too (ports 7496 live,
 7497 paper).
@@ -341,7 +341,7 @@ username for the same account avoids that. TWS works instead of IB Gateway too (
 - **Chart types**: candles, hollow candles, Heikin Ashi, bars, line, area, baseline (green above, red below
   the first bar on screen), step line, high-low, volume candles (wider candles for more volume), and
   **Renko, Kagi, Point & Figure, Line break and Range bars** (see below)
-- **Custom indicators** with Candela Script, a small language with an editor, examples and reference
+- **Custom indicators** with Baizak Script, a small language with an editor, examples and reference
   (see below).
 - **Indicators (124)**, all free:
   - *Moving averages and overlays*: SMA, EMA, WMA, Hull, DEMA, TEMA, VWMA, ALMA, SMMA, KAMA, Least Squares,
@@ -368,7 +368,7 @@ username for the same account avoids that. TWS works instead of IB Gateway too (
   - *More volume and volatility*: Average Daily Range, BBTrend, Ulcer Index, Volume Ratio, Klinger
     Oscillator, Percentage Volume Oscillator, Negative and Positive Volume Index, Relative Volume at Time.
   Several popular community indicators (Squeeze Momentum, WaveTrend, QQE, HalfTrend, Range Filter, the
-  Hull and kernel envelopes, Vix Fix) are Candela's own implementations of their published formulas.
+  Hull and kernel envelopes, Vix Fix) are Baizak Charts' own implementations of their published formulas.
   Every input and color is editable; oscillators get their own resizable, reorderable panes.
 - **Drawing tools (77)**: lines, channels, pitchforks, Fibonacci and Gann tools, chart patterns, Elliott
   waves, cycles, long/short positions, forecasts, volume profiles, fair value gap and order block zones, measurers, brushes, arrows and shapes;
@@ -402,7 +402,7 @@ username for the same account avoids that. TWS works instead of IB Gateway too (
 - **Watchlist** with live prices and 24h change.
 - **CSV import** for anything else: Date, Open, High, Low, Close, Volume (Yahoo Finance-style exports
   work).
-- Themes: Dark, Ocean (dark blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige), in Chart settings, where *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. PNG snapshot of the whole layout, everything persisted in your browser.
+- Themes: Dark, Ocean (dark blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige), in Chart settings, where *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. Snapshots of the whole layout (camera button): *Copy image to clipboard* (Alt+S) to paste straight into Telegram or any chat, or *Save image* (Alt+Shift+S) as a PNG file. Everything is persisted in your browser.
 - Offline fallback: if Binance is unreachable it switches to a simulated demo feed.
 
 ## Custom timeframes
@@ -412,7 +412,7 @@ Write a number and a unit: `m` minutes, `H` hours, `D` days, `W` weeks, `M` mont
 means minutes. Examples: `2D`, `3H`, `12H`, `2W`, `45`, `1M`, `3M` (quarters). Your timeframes are
 listed in the ⋯ menu; remove them in the same dialog.
 
-When an exchange doesn't offer a timeframe, Candela builds it from smaller candles (a 2D candle from two
+When an exchange doesn't offer a timeframe, Baizak Charts builds it from smaller candles (a 2D candle from two
 1D candles, a month from daily candles), live updates included. Days start at midnight UTC, weeks on
 Monday, months on the 1st. Intraday lengths that don't divide a day evenly (5H, 7H…) restart at midnight,
 so the last candle of each day is shorter. Stocks and forex can use custom timeframes of a day or more.
@@ -437,7 +437,7 @@ so the last candle of each day is shorter. Stocks and forex can use custom timef
 - **Market Structure**: breaks of a swing high or low in the trend's direction (BOS) and against it
   (CHoCH).
 
-These are Candela's own versions of widely used ideas; settings and colors are in each indicator's dialog.
+These are Baizak Charts' own versions of widely used ideas; settings and colors are in each indicator's dialog.
 
 ## Order book and trades
 
@@ -480,7 +480,7 @@ the top 20 levels instead.
     longs closing. 21 presets (top gainers and losers, volume spikes, OI surges and drops, negative or high
     funding, the four OI signals, stacked buying or selling, overbought and oversold, near the 24h high or
     low, most volatile, largest open interest), a filter, and any column to sort by. Hourly numbers are
-    for the busiest 50, 100 or 200 markets. Hyperliquid publishes no open-interest history, so Candela
+    for the busiest 50, 100 or 200 markets. Hyperliquid publishes no open-interest history, so Baizak Charts
     keeps its own samples while the screener is open: its OI change appears after an hour.
   - *Market matrix*: the busiest 24 to 100 markets as tiles sized by 24h volume and colored by 1h change,
     24h change, open interest change or funding. Click a tile to open it.
@@ -548,7 +548,7 @@ with the live price until the day closes, as on other charting apps. It works fo
   Alerts list) to edit or remove it.
 - **Indicator colors with opacity**: every color in an indicator's *Style* tab has an opacity slider, from
   0% (invisible) to 100% (solid).
-- **Chart settings** (gear at the top): (also in the chart's right-click menu) up/down candle colors, background, grid lines, symbol watermark,
+- **Chart settings** (gear at the top): (also in the chart's right-click menu) up/down candle colors, background, grid lines, watermark (none, the symbol, or the symbol and Baizak Charts),
   last price line, candle countdown, time zone. They apply to every chart; *Defaults* resets them.
 - **Saved layouts** (layout menu → *Save this layout as…*): keep named sets of charts (symbols, timeframes,
   indicators, chart types and arrangement) and switch between them. **Export to file** saves the current
@@ -589,7 +589,7 @@ the *Account* tab).
   field for each), *Journal* (win rate, profit factor, best and worst trade, fees, and your own journal
   entries), *Account* (commission, leverage, starting balance, lines on/off).
 - **Fills**: market orders fill at the last price; limit and stop orders, stops and targets fill when a price
-  update reaches them (from the charts, the watchlist or alert feeds; Candela follows the symbols you have
+  update reaches them (from the charts, the watchlist or alert feeds; Baizak Charts follows the symbols you have
   positions or orders in by itself). Commission defaults to 0.05% per fill. Leverage 1 means positions can be
   worth up to your equity; raise it in the Account tab. Buying while short reduces the short first.
 - **In Bar Replay** the replaying chart trades on its own practice account (shown as *Replay practice*):
@@ -598,11 +598,11 @@ the *Account* tab).
   return, win rate, every fill, and a button to save the summary to your journal.
 
 Everything is saved in the browser (or the Windows app). It is practice only: real fills differ (spread,
-slippage, liquidity), and orders only fill while Candela is open.
+slippage, liquidity), and orders only fill while Baizak Charts is open.
 
 ## Strategy Tester (backtesting)
 
-A strategy is a Candela Script with trading rules:
+A strategy is a Baizak Script with trading rules:
 
 ```
 name "EMA cross strategy"
@@ -707,7 +707,7 @@ new value. *Line* joins over missing values; the *with breaks* types leave a gap
 
 The Windows app (and the page served by `node server.js`) checks GitHub for a newer release when it
 starts and every 6 hours, and shows a small notice with what's new and a **Download** button. Install the
-new version over the old one (quit Candela from the tray first); your charts and alerts are kept.
+new version over the old one (quit Baizak Charts from the tray first); your charts and alerts are kept.
 *Skip this version* hides the notice until the next release.
 
 ## Controls
@@ -737,7 +737,7 @@ new version over the old one (quit Candela from the tray first); your charts and
 | Keep a drawing line horizontal, vertical or at 45° | hold `Shift` while drawing or dragging a point |
 | Cancel | `Esc` |
 
-## Custom indicators: Candela Script
+## Custom indicators: Baizak Script
 
 Click **Scripts** in the top bar (or *Write a new script…* in the Indicators dialog) to open the editor.
 It has syntax highlighting, live error checking with line numbers, six example scripts, and a built-in
@@ -763,7 +763,7 @@ mark crossunder(f, s) "Sell" above color red
 
 **How it works.** Every value is a series (one number per bar), and operators work bar by bar:
 `close - open`, `close > open ? green : red`, and `x[1]` for the previous bar. There are no loops, so
-every script finishes, and scripts run in Candela's own interpreter: they can't touch the page, the
+every script finishes, and scripts run in Baizak Charts' own interpreter: they can't touch the page, the
 network or your data.
 
 | Statement | Meaning |
@@ -804,7 +804,7 @@ It shows up in the Indicators dialog automatically, with a settings panel genera
 - `js/chart.js`: canvas chart engine (panes, axes, rendering, crosshair, interaction)
 - `js/drawings.js`: the drawing tools (each tool's points and how it's drawn; also used for selecting them)
 - `js/indicators.js`: indicator math + definitions
-- `js/script.js`: Candela Script: lexer, parser, checker, interpreter, built-in functions
+- `js/script.js`: Baizak Script: lexer, parser, checker, interpreter, built-in functions
 - `js/alerts-core.js`: alert rules shared by the browser and the server
 - `js/backtest.js`: the Strategy Tester's backtest engine
 - `js/paper.js`: paper trading: accounts, orders, fills, P&L

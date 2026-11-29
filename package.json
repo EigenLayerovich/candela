@@ -1,10 +1,10 @@
 {
   "name": "candela",
-  "productName": "Candela",
-  "version": "1.28.0",
+  "productName": "Baizak Charts",
+  "version": "1.29.0",
   "description": "Free charting: live crypto and stocks, indicators, custom scripts and alerts",
   "main": "desktop/main.js",
-  "author": "Candela",
+  "author": "Baizak Charts",
   "private": true,
   "scripts": {
     "server": "node server.js",
@@ -24,8 +24,8 @@
   },
   "build": {
     "appId": "com.candela.charts",
-    "productName": "Candela",
-    "copyright": "Candela",
+    "productName": "Baizak Charts",
+    "copyright": "Baizak Charts",
     "files": [
       "index.html",
       "css/**",
@@ -59,7 +59,7 @@
       "icon": "desktop/build/icon.png"
     },
     "portable": {
-      "artifactName": "Candela-${version}-portable.exe"
+      "artifactName": "Baizak-Charts-${version}-portable.exe"
     },
     "nsis": {
       "oneClick": false,
@@ -67,10 +67,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Candela",
+      "shortcutName": "Baizak Charts",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Candela-Setup-${version}.exe"
+      "artifactName": "Baizak-Charts-Setup-${version}.exe"
     }
   }
 }

@@ -1,6 +1,6 @@
-/* Candela — Interactive Brokers market data, through IB Gateway (or Trader Workstation) on this computer.
+/* Baizak Charts — Interactive Brokers market data, through IB Gateway (or Trader Workstation) on this computer.
  *
- * Candela's server connects to IB Gateway's API port (live 4001, paper 4002; TWS 7496 / 7497) with the
+ * the Baizak Charts server connects to IB Gateway's API port (live 4001, paper 4002; TWS 7496 / 7497) with the
  * @stoqey/ib client, read-only: it asks for contract details, historical bars (kept up to date for live
  * charts) and quotes, never for orders. What you can see depends on your IBKR market data permissions:
  * without a subscription IBKR sends delayed data where it can.
@@ -15,8 +15,8 @@ function lib() {
   if (!IBM) {
     try { IBM = require('@stoqey/ib'); } catch (e) {
       const missing = e.code === 'MODULE_NOT_FOUND' && /'@stoqey\/ib'/.test(e.message);
-      throw Object.assign(new Error(missing ? 'The Interactive Brokers module is missing. In the Candela folder run: npm install --omit=dev'
-        : `Could not load the Interactive Brokers library (${String(e.message).split('\n')[0]}). Update Candela, or with node server.js run: npm install --omit=dev`), { fatal: true });
+      throw Object.assign(new Error(missing ? 'The Interactive Brokers module is missing. In the folder with server.js run: npm install --omit=dev'
+        : `Could not load the Interactive Brokers library (${String(e.message).split('\n')[0]}). Update Baizak Charts, or with node server.js run: npm install --omit=dev`), { fatal: true });
     }
   }
   return IBM;
@@ -104,7 +104,7 @@ function connect() {
     const msg = (e && e.message) || String(e);
     if (INFO_CODES.has(code)) return;
     if (code === 502 || code === 504) { setStatus('disconnected', `Could not reach IB Gateway at ${S.cfg.host}:${S.cfg.port}. Is it running and logged in, with "Enable ActiveX and Socket Clients" on?`); scheduleRetry(); return; }
-    if (code === 326) { setStatus('error', `Client ID ${S.cfg.clientId} is already in use in IB Gateway. Pick another number in Candela's IBKR settings.`); return; }
+    if (code === 326) { setStatus('error', `Client ID ${S.cfg.clientId} is already in use in IB Gateway. Pick another number in Baizak Charts' IBKR settings.`); return; }
     if (code === 1100) { setStatus('connected', 'IB Gateway lost its connection to IBKR; waiting for it to come back…'); return; }
     if (code === 1101 || code === 1102) { setStatus('connected', 'Connected'); for (const st of S.streams.values()) startStream(st); return; }
     const p = S.pending.get(reqId);
@@ -194,7 +194,7 @@ function pump() {
   if (S.queue.length) S.timer = setTimeout(pump, 350);
 }
 function needConnection() {
-  if (!S.cfg.enabled) throw err('Interactive Brokers is off. Turn it on in Candela: symbol search → Interactive Brokers…', { fatal: true, needsSetup: true });
+  if (!S.cfg.enabled) throw err('Interactive Brokers is off. Turn it on in Baizak Charts: symbol search → Interactive Brokers…', { fatal: true, needsSetup: true });
   if (!S.connected) throw err(S.message || 'Not connected to IB Gateway yet', { offline: true });
 }
 

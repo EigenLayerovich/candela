@@ -428,6 +428,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .ctx-item { border: 0; background: transparent; text-align: left; padding: 7px 10px; border-radius: 5px; }
 .ctx-item:hover { background: var(--panel-2); }
 .ctx-item.danger { color: var(--down); }
+.ctx-item .ctx-keys { float: right; margin-left: 22px; font-size: 11px; }
 .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
 #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 70; max-width: min(380px, calc(100vw - 32px)); }
 .toast { padding: 10px 14px; border-radius: 8px; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); box-shadow: var(--shadow); cursor: pointer; animation: toastIn 0.2s ease-out; }

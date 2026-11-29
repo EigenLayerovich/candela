@@ -1,4 +1,4 @@
-/* Candela — drawing tools.
+/* Baizak Charts — drawing tools.
  *
  * Every tool is a small definition: how many points you click (n), and a draw function that uses the
  * helpers below (line, ray, poly, circle, text…). The same draw function is used to paint the drawing and,

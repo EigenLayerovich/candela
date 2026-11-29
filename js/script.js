@@ -1,4 +1,4 @@
-/* Candela Script — a small language for custom indicators.
+/* Baizak Script — a small language for custom indicators.
  *
  * Scripts are line-based. Every expression works on whole series at once (one value per bar), so
  * `close - open` is a series and `x[1]` is x one bar ago. There are no loops, so every script finishes,

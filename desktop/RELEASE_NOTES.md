@@ -1,4 +1,10 @@
-## New in 1.28.0
+## New in 1.29.0
+
+- **Candela is now Baizak Charts.** Updating keeps your charts, alerts, scripts and settings (they stay in the same folder). Quit the old app from the tray icon before running the new installer.
+- **Copy a chart image to the clipboard**: the camera button now offers *Copy image to clipboard* (Alt+S), to paste straight into Telegram or any chat, and *Save image* (Alt+Shift+S) as before.
+- **Watermark** in Chart settings: none, the symbol, or the symbol with Baizak Charts.
+
+## In 1.28.0
 
 - **Liquidation Heatmap** (estimated from open interest) and **Liquidity Heatmap** (the order book, recorded live) indicators, with color palettes.
 - **Footprint** chart type: buy and sell volume at every price of each candle, imbalances, delta. Binance loads recent trades; Bybit and Hyperliquid fill in live.
@@ -13,7 +19,7 @@
 
 ## In 1.27.0
 
-- **Interactive Brokers**: chart stocks, ETFs, indices, futures, forex and metals from your IBKR account, live, through IB Gateway on your computer (read-only: Candela never places orders). Symbol search → Interactive Brokers… to set it up; IBKR results then come first under Stocks, Forex, Metals and Commodities. Watchlist, alerts (also on the alert server), comparisons and paper trading work with them too.
+- **Interactive Brokers**: chart stocks, ETFs, indices, futures, forex and metals from your IBKR account, live, through IB Gateway on your computer (read-only: Baizak Charts never places orders). Symbol search → Interactive Brokers… to set it up; IBKR results then come first under Stocks, Forex, Metals and Commodities. Watchlist, alerts (also on the alert server), comparisons and paper trading work with them too.
 
 ## In 1.26.0
 
@@ -111,7 +117,7 @@ To update the alert server too, restart `node server.js` (or the Windows app) af
 ## In 1.10.0
 
 - **Bar Replay**: play history back candle by candle (Replay, top bar), with play/pause, speed and step.
-- **Strategy Tester**: write a strategy in Candela Script (buy / sell / sellshort / cover rules, optional stop and target) and backtest it: net profit, win rate, profit factor, drawdown, equity curve vs buy & hold, list of trades, trades marked on the chart. Two example strategies are in the script editor.
+- **Strategy Tester**: write a strategy in Baizak Script (buy / sell / sellshort / cover rules, optional stop and target) and backtest it: net profit, win rate, profit factor, drawdown, equity curve vs buy & hold, list of trades, trades marked on the chart. Two example strategies are in the script editor.
 
 ## In 1.9.0
 
@@ -124,7 +130,7 @@ To update the alert server too, restart `node server.js` (or the Windows app) af
 ## In 1.7.0
 
 - **Line style for indicator lines**: thickness 1–4, Line / Line with breaks / Step line / Step line with breaks / Step line with diamonds, and a Price line option (indicator settings → Style).
-- **New version notice**: Candela tells you when a newer release is out, with what's new and a Download button.
+- **New version notice**: Baizak Charts tells you when a newer release is out, with what's new and a Download button.
 
 ## In 1.6.0
 
@@ -156,13 +162,13 @@ To update the alert server too, restart `node server.js` (or the Windows app) af
 
 ## Download
 
-- **Candela-Setup-x.y.z.exe**: installer (recommended). Installs for your user only, no administrator rights needed.
-- **Candela-x.y.z-portable.exe**: a single file you can run from anywhere, no install.
+- **Baizak-Charts-Setup-x.y.z.exe**: installer (recommended). Installs for your user only, no administrator rights needed.
+- **Baizak-Charts-x.y.z-portable.exe**: a single file you can run from anywhere, no install.
 
 Windows 10 or 11, 64-bit.
 
 **"Windows protected your PC"**: the app isn't signed with a paid certificate, so Windows SmartScreen warns the first time. Click **More info → Run anyway**.
 
-Closing the window keeps Candela running in the system tray so your alerts keep working; right-click the tray icon to quit or to turn on *Start with Windows*. See the README for everything else.
+Closing the window keeps Baizak Charts running in the system tray so your alerts keep working; right-click the tray icon to quit or to turn on *Start with Windows*. See the README for everything else.
 
 This build was made and tested (install, start, uninstall) on GitHub's Windows machines.

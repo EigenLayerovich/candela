@@ -1,4 +1,4 @@
-/* Candela — application shell: multi-chart layouts, toolbar, symbol search, watchlist, alerts,
+/* Baizak Charts — application shell: multi-chart layouts, toolbar, symbol search, watchlist, alerts,
  * dialogs, persistence. Each chart in the layout is a "slot" with its own symbol, timeframe,
  * chart type, indicators and live data stream; the top bar always acts on the active slot. */
 (function () {
@@ -21,7 +21,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // display name: AAPL, EUR/USD, BTCUSDT, NVDAB (a Binance bStock)
-  const isIB = (sym) => !!(MD.isIB && MD.isIB(sym)); // Interactive Brokers, through IB Gateway and Candela's server
+  const isIB = (sym) => !!(MD.isIB && MD.isIB(sym)); // Interactive Brokers, through IB Gateway and the Baizak Charts server
   const ibName = (sym) => { const c = MD.ibParse(sym); return c.secType === 'CASH' ? c.label.replace('.', '/') : c.label; };
   const bare = (sym) => (isIB(sym) ? ibName(sym) : MD.exDisplay(sym) || (MD.isBStock(sym) ? sym.replace(/USDT$/, '') : sym.replace(/^(CSV|TD):/, '').replace(/@.*$/, '')));
   const isStock = (sym) => sym.startsWith('TD:');
@@ -147,7 +147,7 @@
     if (!MD.ensureTf(c.tf)) c.tf = '1h';
     for (const i of c.indicators || []) if (i.tf && !MD.ensureTf(i.tf)) delete i.tf;
   }
-  // Opened from Candela's server (the Windows app or `node server.js`): exchanges that don't allow web
+  // Opened from the Baizak Charts server (the Windows app or `node server.js`): exchanges that don't allow web
   // pages to load their data (KuCoin) go through the server.
   (() => {
     if (PREVIEW || location.protocol === 'file:') return;
@@ -971,7 +971,7 @@
   // ---- keyboard shortcuts (?)
   function openShortcuts() {
     const rows = [
-      ['Chart', [['Symbol search', 'start typing a ticker'], ['Timeframe', 'type a number, e.g. 4 then H'], ['Indicators', '/'], ['Reset view', 'Alt+R or double-click the time axis'], ['Undo / redo', 'Ctrl+Z / Ctrl+Y'], ['Focus chart N', 'Alt+1 … Alt+9'], ['Snapshot', 'camera button'], ['This list', '?']]],
+      ['Chart', [['Symbol search', 'start typing a ticker'], ['Timeframe', 'type a number, e.g. 4 then H'], ['Indicators', '/'], ['Reset view', 'Alt+R or double-click the time axis'], ['Undo / redo', 'Ctrl+Z / Ctrl+Y'], ['Focus chart N', 'Alt+1 … Alt+9'], ['Copy chart image (to paste in a chat)', 'Alt+S'], ['Save chart image', 'Alt+Shift+S'], ['This list', '?']]],
       ['Drawing', [['Trend line', 'Alt+T'], ['Horizontal line / ray', 'Alt+H / Alt+J'], ['Vertical line / cross line', 'Alt+V / Alt+C'], ['Fib retracement', 'Alt+F'], ['Rectangle', 'Alt+Shift+R'], ['Keep a line horizontal, vertical or 45°', 'hold Shift while drawing'], ['Measure', 'Shift + click, or Alt+M'], ['Finish a path', 'double-click or Enter'], ['Delete selected', 'Del'], ['Cancel', 'Esc']]],
       ['Alerts and trading', [['New alert', 'Alt+A'], ['Alert or order at a price', 'right-click the chart'], ['Move an alert, order, stop or target', 'drag its line'], ['Bar Replay: next candle', 'Shift+→']]],
     ];
@@ -1004,8 +1004,8 @@
       const f = inp.files[0];
       if (!f) return;
       let L;
-      try { L = JSON.parse(await f.text()); } catch (e) { toast('That file isn\'t a Candela layout (not JSON).', 'warn'); return; }
-      if (!L || L.candela !== 'layout' || !LAYOUTS[L.layout] || !Array.isArray(L.charts) || !L.charts.length) { toast('That file isn\'t a Candela layout.', 'warn'); return; }
+      try { L = JSON.parse(await f.text()); } catch (e) { toast('That file isn\'t a Baizak Charts layout (not JSON).', 'warn'); return; }
+      if (!L || L.candela !== 'layout' || !LAYOUTS[L.layout] || !Array.isArray(L.charts) || !L.charts.length) { toast('That file isn\'t a Baizak Charts layout.', 'warn'); return; }
       const cleanChart = (c) => c && typeof c.symbol === 'string' && typeof c.tf === 'string' && MD.ensureTf(c.tf);
       if (!L.charts.every(cleanChart)) { toast('The layout file is damaged (a chart has no symbol or timeframe).', 'warn'); return; }
       // scripts first, so their indicators load; a script with the same id is kept as it is here
@@ -1327,7 +1327,7 @@
   function updateDocTitle() {
     if (!active) return;
     const b = active.chart.raw[active.chart.raw.length - 1];
-    document.title = b ? `${bare(active.symbol)} ${active.chart.fmtPrice(b.c)} — Candela` : 'Candela Charts';
+    document.title = b ? `${bare(active.symbol)} ${active.chart.fmtPrice(b.c)} — Baizak Charts` : 'Baizak Charts';
   }
 
   // ------------------------------------------------------------------ actions on the active chart (+ synced charts)
@@ -1400,7 +1400,7 @@
       const tf = MD.normalizeTf(input.value);
       msg.classList.toggle('err', !!input.value.trim() && !tf);
       msg.textContent = !input.value.trim() ? 'A number and a unit: m minutes, H hours, D days, W weeks, M months. A plain number means minutes.'
-        : tf ? `${tfName(tf)}: ${describeTf(tf)}` : `Candela doesn't understand "${input.value.trim()}". Try 2D, 3H, 2W or 1M (up to 1440m, 168H, 365D, 52W, 12M).`;
+        : tf ? `${tfName(tf)}: ${describeTf(tf)}` : `Baizak Charts doesn't understand "${input.value.trim()}". Try 2D, 3H, 2W or 1M (up to 1440m, 168H, 365D, 52W, 12M).`;
     };
     const add = () => {
       const tf = MD.normalizeTf(input.value);
@@ -1496,7 +1496,7 @@
       save();
     });
     $('#autoBtn').addEventListener('click', () => active.chart.resetView());
-    $('#snapBtn').addEventListener('click', snapshot);
+    $('#snapBtn').addEventListener('click', (e) => { e.stopPropagation(); openSnapMenu(e.currentTarget); });
     $('#themeBtn').addEventListener('click', () => {
       // light ↔ dark, keeping the variant picked in Chart settings
       applyTheme(toneOf(state.theme) === 'dark' ? state.lightTheme || 'light' : state.darkTheme || 'dark');
@@ -1682,7 +1682,7 @@
     } }, 'Save this layout as…'));
     if (!PREVIEW) saved.appendChild(h('div', { class: 'saved-file' },
       h('button', { class: 'btn ghost equal-btn', title: 'Save the charts, their drawings and scripts to a file', onclick: () => { menu.classList.add('hidden'); exportLayoutFile(); } }, 'Export to file'),
-      h('button', { class: 'btn ghost equal-btn', title: 'Open a layout file exported from Candela', onclick: () => { menu.classList.add('hidden'); importLayoutFile(); } }, 'Import file…')));
+      h('button', { class: 'btn ghost equal-btn', title: 'Open a layout file exported from Baizak Charts', onclick: () => { menu.classList.add('hidden'); importLayoutFile(); } }, 'Import file…')));
     menu.append(...kids, syncBox, saved);
     menu.classList.remove('hidden');
     const r = $('#layoutBtn').getBoundingClientRect();
@@ -2131,21 +2131,21 @@
     try { symbols = await MD.allSymbols(); render(); } catch (e) { /* offline: only demo/csv + typed */ }
   }
 
-  // ---- Interactive Brokers: IB Gateway on this computer, reached through Candela's server (read-only)
+  // ---- Interactive Brokers: IB Gateway on this computer, reached through the Baizak Charts server (read-only)
   const ibk = { enabled: false, connected: false, accounts: '', status: 'off', message: '' };
   function openIbkrSettings(after) {
     const body = h('div', { class: 'form td-dialog ib-dialog' });
     const footer = [];
     let m, poll = null;
     if (PREVIEW || !MD.ibkr || !MD.ibkr.served()) {
-      body.append(h('p', {}, 'Interactive Brokers works in the Candela Windows app, or when Candela is opened from its server (node server.js) on the computer where IB Gateway runs.'));
+      body.append(h('p', {}, 'Interactive Brokers works in the Baizak Charts Windows app, or when Baizak Charts is opened from its server (node server.js) on the computer where IB Gateway runs.'));
       m = openModal('Interactive Brokers', body, { footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: () => m.close() }, 'OK')] });
       return;
     }
     const statusLine = h('p', { class: 'ib-status', role: 'status' }, 'Checking…');
     const showStatus = (st) => {
       Object.assign(ibk, st);
-      const txt = !st.available ? 'The IBKR library is missing from the server. Run  npm install --omit=dev  in the Candela folder and restart the server.'
+      const txt = !st.available ? 'The IBKR library is missing from the server. Run  npm install --omit=dev  in the folder with server.js and restart the server.'
         : !st.enabled ? 'Off' : st.connected ? `● Connected${st.accounts ? ' · account ' + st.accounts : ''}` : (st.message || 'Connecting…');
       statusLine.className = 'ib-status ' + (st.connected ? 'ok' : st.enabled && st.status === 'error' ? 'bad' : st.enabled ? 'wait' : 'muted');
       statusLine.textContent = txt;
@@ -2157,7 +2157,7 @@
     const portHint = h('span', { class: 'muted ib-port-hint' }, 'IB Gateway: live 4001, paper 4002 · TWS: live 7496, paper 7497');
     const result = h('p', { class: 'td-result', role: 'status' });
     body.append(
-      h('p', {}, 'Chart stocks, ETFs, index futures, forex and metals with data from your Interactive Brokers account. Candela only reads prices: it never sees your password and can’t place orders.'),
+      h('p', {}, 'Chart stocks, ETFs, index futures, forex and metals with data from your Interactive Brokers account. Baizak Charts only reads prices: it never sees your password and can’t place orders.'),
       statusLine,
       h('label', { class: 'check', for: 'ibOn' }, on, h('span', {}, 'Use Interactive Brokers')),
       h('label', { for: 'ibHost' }, h('span', {}, 'Host'), host),
@@ -2173,7 +2173,7 @@
           h('li', {}, 'Tick “Use Interactive Brokers” here and save. Then search for a symbol under the Interactive Brokers tab.'))),
       h('details', { class: 'td-limits' }, h('summary', {}, 'Market data and limits'),
         h('p', { class: 'muted' }, 'Without market data subscriptions IBKR still gives free real-time US stock quotes from Cboe One and IEX, and free forex and metals. Delayed data (15 minutes) is shown where you have no subscription. For full US exchange data, subscribe to “US Securities Snapshot and Futures Value Bundle” in Client Portal (about $10 a month, waived with $30 in monthly commissions). Futures need their exchange’s subscription.'),
-        h('p', { class: 'muted' }, 'IBKR limits history requests (about 60 every 10 minutes) and live symbols (usually 100 at once, counting watchlist rows). Candela queues requests and caches candles, so scrolling far back in a 1-minute chart can take a moment.'),
+        h('p', { class: 'muted' }, 'IBKR limits history requests (about 60 every 10 minutes) and live symbols (usually 100 at once, counting watchlist rows). Baizak Charts queues requests and caches candles, so scrolling far back in a 1-minute chart can take a moment.'),
         h('p', { class: 'muted' }, 'You can be logged in to IBKR in one place at a time. Logging in on your phone or in TWS with the same user logs IB Gateway out (and the charts stop until you log it back in). A second IBKR username for the same account avoids this.')),
       result);
     const reloadIb = () => { for (const sl of slots) if (isIB(sl.symbol) && sl.status !== 'live') sl.load(sl.symbol, sl.tf); };
@@ -2216,7 +2216,7 @@
       poll = setInterval(() => { if (!statusLine.isConnected) { clearInterval(poll); return; } MD.ibkr.status().then(showStatus, () => {}); }, 3000);
     }, (e) => {
       statusLine.className = 'ib-status bad';
-      statusLine.textContent = e.status === 401 ? 'Candela’s server needs its access token first (Alert server button).' : 'Could not ask Candela’s server: ' + e.message;
+      statusLine.textContent = e.status === 401 ? 'The Baizak Charts server needs its access token first (Alert server button).' : 'Could not ask the Baizak Charts server: ' + e.message;
     });
   }
 
@@ -2234,7 +2234,7 @@
       h('div', { class: 'td-demo' }, h('span', { class: 'muted' }, 'Just trying it out?'),
         h('button', { class: 'btn small-btn', onclick: () => { keyInput.value = 'demo'; result.className = 'td-result muted'; result.textContent = 'The demo key only works for AAPL and EUR/USD.'; } }, 'Use the demo key')),
       h('details', { class: 'td-limits' }, h('summary', {}, 'Plan limits'),
-        h('p', { class: 'muted' }, 'Only change these if you have a paid Twelve Data plan. Candela spreads chart updates across the day to stay within them.'),
+        h('p', { class: 'muted' }, 'Only change these if you have a paid Twelve Data plan. Baizak Charts spreads chart updates across the day to stay within them.'),
         h('label', { for: 'tdPerMin' }, h('span', {}, 'Requests per minute'), perMin),
         h('label', { for: 'tdPerDay' }, h('span', {}, 'Requests per day'), perDay)),
       h('p', { class: 'muted' }, `Used today: ${u.used} of ${u.perDay} requests (resets at midnight UTC). Charts of stocks refresh every minute or two while the market is open, and slower when you have many open.`),
@@ -2600,7 +2600,7 @@ plot basis "Average" color blue width 2
   const EXAMPLES = [
     {
       title: 'Strategy: EMA cross', desc: 'Backtest: buy when the fast EMA crosses above the slow one, with a stop loss',
-      code: `// A strategy: Candela buys and sells on these signals and shows the result in the
+      code: `// A strategy: Baizak Charts buys and sells on these signals and shows the result in the
 // Strategy Tester (button "Strategy" at the top). Orders fill at the next candle's open.
 name "EMA cross strategy"
 strategy capital 10000 size 100 commission 0.1 stop 5
@@ -3301,7 +3301,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     find.addEventListener('input', render);
     box.append(h('div', { class: 'mk-bar' }, venueSel, presetSel, topSel, find, h('button', { class: 'btn small-btn', title: 'Refresh now', onclick: () => { delete scr[venueSel.value]; load(); } }, '↻'), info),
       h('div', { class: 'tt-table-wrap mk-scroll' }, table),
-      h('p', { class: 'muted small' }, 'Click a column to sort, a row to open its chart. Hourly numbers (1h, 4h, relative volume, open interest change, RSI) are for the busiest markets; Hyperliquid\'s open interest change comes from Candela\'s own samples, so it appears after the screener has run for an hour.'));
+      h('p', { class: 'muted small' }, 'Click a column to sort, a row to open its chart. Hourly numbers (1h, 4h, relative volume, open interest change, RSI) are for the busiest markets; Hyperliquid\'s open interest change comes from Baizak Charts\' own samples, so it appears after the screener has run for an hour.'));
     load();
     // keep it fresh while it's open
     const timer = setInterval(() => { if (!table.isConnected) { clearInterval(timer); return; } const D = scr[venueSel.value]; if (D && !D.running && Date.now() - D.at > 90e3) load(); }, 15e3);
@@ -4244,7 +4244,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     toast(msg, 'alert', 0);
     beep();
     if (window.candelaDesktop) { if (!fromServer) window.candelaDesktop.notify(msg); return; }
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Candela alert', { body: msg }); } catch (e) { /* ignore */ }
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Baizak Charts alert', { body: msg }); } catch (e) { /* ignore */ }
   }
 
   function fireAlert(a, price, lineRes, rectRes) {
@@ -4405,7 +4405,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     color('bg', 'Background');
     check('hgrid', 'Horizontal grid lines');
     check('vgrid', 'Vertical grid lines');
-    check('watermark', 'Symbol watermark', false);
+    const wm = h('select', {}, [['none', 'None'], ['symbol', 'Symbol'], ['brand', 'Symbol + Baizak Charts']].map(([v, l]) => h('option', { value: v }, l)));
+    wm.value = L.watermark === 'brand' ? 'brand' : L.watermark ? 'symbol' : 'none';
+    wm.addEventListener('change', () => { L.watermark = wm.value === 'brand' ? 'brand' : wm.value === 'symbol'; applyLook(); });
+    form.appendChild(h('label', {}, h('span', {}, 'Watermark'), wm));
     form.appendChild(h('div', { class: 'list-group' }, 'Price scale'));
     check('lastLine', 'Last price line');
     check('countdown', 'Countdown to the candle close');
@@ -4423,7 +4426,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     });
   }
 
-  // ---- Paper trading: practice accounts with virtual money. Orders fill on the live prices Candela
+  // ---- Paper trading: practice accounts with virtual money. Orders fill on the live prices Baizak Charts
   // already receives (charts, watchlist, alerts). During a Bar Replay the replaying chart trades on its own
   // temporary account, filled candle by candle, with a results card when the replay ends.
   const PT = window.CandelaPaper;
@@ -4814,7 +4817,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         row('Leverage', lev, 'Positions can be worth up to equity × leverage'),
         h('label', {}, h('span', {}, 'Lines on charts'), h('span', { class: 'tt-in' }, showLines), h('small', { class: 'muted tt-help' }, 'Positions, orders, stop loss and take profit')),
         h('div', { class: 'pt-acts-row' }, acts),
-        h('p', { class: 'muted' }, 'Paper trading uses virtual money and Candela\'s own prices: market orders fill at the last price, limit and stop orders when a price update reaches them. Real fills can differ (spread, slippage, liquidity). Orders only fill while Candela is open.')));
+        h('p', { class: 'muted' }, 'Paper trading uses virtual money and Baizak Charts\' own prices: market orders fill at the last price, limit and stop orders when a price update reaches them. Real fills can differ (spread, slippage, liquidity). Orders only fill while Baizak Charts is open.')));
     }
     const b2 = box.querySelector('.tt-body');
     if (b2) b2.scrollTop = keepScroll;
@@ -4938,7 +4941,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     box.appendChild(body);
     if (!strats.length) {
       body.append(h('div', { class: 'tt-empty' },
-        h('p', {}, 'Add a strategy to this chart to backtest it. A strategy is a Candela Script with buy / sell (and sellshort / cover) rules.'),
+        h('p', {}, 'Add a strategy to this chart to backtest it. A strategy is a Baizak Script with buy / sell (and sellshort / cover) rules.'),
         h('button', { class: 'btn primary', onclick: () => openScriptEditor() }, 'Open the script editor'), h('span', { class: 'muted' }, ' then pick "Strategy: EMA cross" in Examples.')));
       return;
     }
@@ -5108,11 +5111,11 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       .filter((sec) => { const m = /^## (?:New in|In) v?([\d.]+)/i.exec(sec); return m && newer(m[1], mine); })
       .map((sec) => sec.replace(/^## (?:New in|In) v?([\d.]+)/i, '$1:')).join('\n').replace(/\*/g, '').trim();
     const note = h('div', { class: 'update-note', role: 'status' },
-      h('div', { class: 'update-head' }, h('b', {}, `Candela ${latest} is available`), h('span', { class: 'muted' }, ` (you have ${mine})`),
+      h('div', { class: 'update-head' }, h('b', {}, `Baizak Charts ${latest} is available`), h('span', { class: 'muted' }, ` (you have ${mine})`),
         h('button', { class: 'icon-btn', title: 'Later', onclick: close }, '✕')),
       notes ? h('div', { class: 'update-notes' }, notes) : null,
       h('p', { class: 'muted' }, desktop
-        ? 'Download it, quit Candela from the tray icon, and run the new file. Your charts and alerts are kept.'
+        ? 'Download it, quit Baizak Charts from the tray icon, and run the new file. Your charts and alerts are kept.'
         : 'To update, get the new files (git pull, or download them again) and restart node server.js.'),
       h('div', { class: 'update-btns' },
         h('button', { class: 'btn ghost', onclick: () => { lsSet('candela.skipVersion', latest); close(); } }, 'Skip this version'),
@@ -5122,7 +5125,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   }
 
   // ---- alert server (server.js): runs alerts with the browser closed
-  // When the app is opened from the Candela server, alerts on live symbols are handed to it and this
+  // When the app is opened from the Baizak Charts server, alerts on live symbols are handed to it and this
   // tab stops checking them itself (no double alerts). If the server goes away, this tab takes over
   // until it is back, then reports what happened in the meantime.
   const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -5292,10 +5295,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     if (srv.connected) {
       label = srv.channels.length ? 'Server' : 'Server · no notifications';
       cls = srv.channels.length ? 'ok' : 'warn';
-      title = srv.channels.length ? `Alerts run on the Candela server, even with the browser closed. Notifications: ${srv.channels.join(', ')}.` : 'Alerts run on the server, but no phone/chat notifications are set up yet.';
+      title = srv.channels.length ? `Alerts run on the Baizak Charts server, even with the browser closed. Notifications: ${srv.channels.join(', ')}.` : 'Alerts run on the server, but no phone/chat notifications are set up yet.';
     } else if (srv.needsToken) { label = 'Server · sign in'; cls = 'warn'; title = 'The alert server needs its access token.'; }
     else if (srv.lost) { label = 'Server offline'; cls = 'bad'; title = 'Cannot reach the alert server. Alerts run in this tab until it is back.'; }
-    else { label = 'This tab only'; cls = ''; title = 'Alerts run while this page is open. Run the Candela server to keep them going with the browser closed.'; }
+    else { label = 'This tab only'; cls = ''; title = 'Alerts run while this page is open. Run the Baizak Charts server to keep them going with the browser closed.'; }
     btn.className = 'srv-pill ' + cls;
     btn.textContent = label;
     btn.title = title;
@@ -5318,12 +5321,12 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         h('p', {}, srv.lost
           ? 'The alert server stopped responding. Your alerts run in this tab for now, and the server takes them back when it returns.'
           : PREVIEW ? 'The hosted preview cannot use the alert server. Download the app to run it on your computer.'
-            : 'Right now alerts only run while this page is open. Candela comes with a small server that keeps them running with the browser closed and sends them to your phone (ntfy), Telegram or a webhook (Discord, Slack…).'),
+            : 'Right now alerts only run while this page is open. Baizak Charts comes with a small server that keeps them running with the browser closed and sends them to your phone (ntfy), Telegram or a webhook (Discord, Slack…).'),
         h('div', { class: 'srv-steps' },
           h('b', {}, 'To start it'),
           h('ol', {},
             h('li', {}, 'Install Node.js 18 or newer (nodejs.org).'),
-            h('li', {}, 'In the Candela folder run:  ', h('code', {}, 'node server.js')),
+            h('li', {}, 'In the folder with server.js run:  ', h('code', {}, 'node server.js')),
             h('li', {}, 'Open ', h('code', {}, 'http://localhost:8000'), ' (instead of the address you use now).'))),
         h('p', { class: 'muted' }, 'Your existing alerts and scripts move to the server automatically. Keep the server running (it can run in the background or as a service; see the README).'));
       footer.push(h('button', { class: 'btn primary', onclick: () => m.close() }, 'OK'));
@@ -5564,7 +5567,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     item('Add indicator…', openIndicatorPicker);
     item('Compare symbol…', () => openCompareSearch());
     if (slots.length > 1) item('Maximize this chart', () => { state.charts.splice(0, 0, ...state.charts.splice(slots.indexOf(slot), 1)); rebuildSlots('1'); });
-    if (!PREVIEW) item('Save snapshot (PNG)', snapshot); // the hosted preview can't download files
+    item('Copy chart image', copySnapshot);
+    if (!PREVIEW) item('Save chart image (PNG)', snapshot); // the hosted preview can't download files
     if (chart.drawings.length) item('Remove all drawings', removeAllDrawings, 'danger');
     menu.classList.remove('hidden');
     const r = menu.getBoundingClientRect();
@@ -5586,8 +5590,9 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   }
 
   // ------------------------------------------------------------------ misc
-  function snapshot() {
-    // one image of the whole layout
+  // ---- snapshots: the whole layout as one PNG, saved as a file or copied to the clipboard (to paste
+  // into Telegram, Discord, any chat)
+  function layoutImage() {
     const grid = $('#charts'), gr = grid.getBoundingClientRect(), d = window.devicePixelRatio || 1;
     const cv = document.createElement('canvas');
     cv.width = Math.round(gr.width * d);
@@ -5599,11 +5604,41 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       const r = s.el.getBoundingClientRect();
       ctx.drawImage(s.chart.snapshotCanvas(), Math.round((r.left - gr.left) * d), Math.round((r.top - gr.top) * d));
     }
+    return cv;
+  }
+  function snapshot() {
+    const cv = layoutImage();
     const a = document.createElement('a');
     const names = slots.map((s) => bare(s.symbol)).filter((v, i, arr) => arr.indexOf(v) === i).join('-');
     a.download = `${names}_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.png`;
     a.href = cv.toDataURL('image/png');
     a.click();
+  }
+  async function copySnapshot() {
+    const cv = layoutImage();
+    try {
+      // the Windows app copies through Windows itself; a browser through its clipboard
+      if (window.candelaDesktop && window.candelaDesktop.copyImage) { if (!window.candelaDesktop.copyImage(cv.toDataURL('image/png'))) throw new Error('not copied'); }
+      else {
+        if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('no clipboard');
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((res) => cv.toBlob(res, 'image/png')) })]);
+      }
+      toast('Chart image copied. Paste it into Telegram or any chat with Ctrl+V.', 'info', 3500);
+    } catch (e) {
+      toast('This browser didn\'t allow copying the image. Use "Save image" instead.', 'warn', 5000);
+    }
+  }
+  // the camera button: copy or save
+  function openSnapMenu(btn) {
+    const menu = $('#ctxMenu');
+    menu.innerHTML = '';
+    const item = (label, keys, fn) => menu.appendChild(h('button', { class: 'ctx-item', onclick: () => { hideMenus(); fn(); } }, label, h('span', { class: 'ctx-keys muted' }, keys)));
+    item('Copy image to clipboard', 'Alt+S', copySnapshot);
+    if (!PREVIEW) item('Save image (PNG)…', 'Alt+Shift+S', snapshot);
+    menu.classList.remove('hidden');
+    const b = btn.getBoundingClientRect(), r = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(b.right - r.width, window.innerWidth - r.width - 8)) + 'px';
+    menu.style.top = b.bottom + 4 + 'px';
   }
 
   document.addEventListener('keydown', (e) => {
@@ -5631,6 +5666,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       if (e.shiftKey && e.code === 'KeyR') { setActiveTool('rect'); e.preventDefault(); return; }
       if (map[e.code]) { setActiveTool(map[e.code]); e.preventDefault(); return; }
       if (e.code === 'KeyA') { openAlertDialog(); e.preventDefault(); return; }
+      if (e.code === 'KeyS') { if (e.shiftKey) { if (!PREVIEW) snapshot(); } else copySnapshot(); e.preventDefault(); return; }
       if (e.code === 'KeyR') { active.chart.resetView(); e.preventDefault(); return; }
       // Alt+1…9 focuses a chart in the layout
       const n = /^Digit([1-9])$/.exec(e.code);
@@ -5651,7 +5687,6 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   buildHeader();
   buildToolbar();
   if (PREVIEW) {
-    $('#snapBtn').hidden = true;
     toast('Preview: simulated price feed. Download the app for live Binance data. Every tool and indicator works here.', 'info', 9000);
   }
   $('#wlAdd').addEventListener('click', addToWatchlist);

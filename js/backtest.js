@@ -1,6 +1,6 @@
-/* Candela — strategy backtester.
+/* Baizak Charts — strategy backtester.
  *
- * Takes the candles and a strategy's signals (from a Candela Script with buy / sell / sellshort / cover) and
+ * Takes the candles and a strategy's signals (from a Baizak Script with buy / sell / sellshort / cover) and
  * simulates the trades:
  *   - signals are read when a candle closes, and orders fill at the next candle's open (no peeking ahead);
  *   - stop loss and take profit (percent from the entry) are checked inside each candle: when the candle opens

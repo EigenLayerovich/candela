@@ -1,4 +1,4 @@
-/* Candela — alert rules shared by the browser app and the alert server (server.js), so an alert
+/* Baizak Charts — alert rules shared by the browser app and the alert server (server.js), so an alert
  * behaves the same wherever it runs. Pure functions only: no I/O, no timers. */
 (function (root) {
   'use strict';

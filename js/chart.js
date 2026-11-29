@@ -1,4 +1,4 @@
-/* Candela — canvas chart engine.
+/* Baizak Charts — canvas chart engine.
  * Panes, price/time axes, candles/bars/line/area/Heikin Ashi, indicator rendering,
  * crosshair, pan/zoom, pane resizing, drawing tools and alert lines. */
 (function () {
@@ -1201,7 +1201,13 @@
           ctx.font = `700 ${size}px ` + getComputedStyle(this.el).fontFamily;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(this.watermark, this.plotW / 2, p.top + p.h / 2);
+          const brand = LOOK.watermark === 'brand', yc = p.top + p.h / 2 - (brand ? size * 0.3 : 0);
+          ctx.fillText(this.watermark, this.plotW / 2, yc);
+          if (brand) {
+            // the app's name under the symbol
+            ctx.font = `600 ${Math.round(size * 0.42)}px ` + getComputedStyle(this.el).fontFamily;
+            ctx.fillText('Baizak Charts', this.plotW / 2, yc + size * 0.78);
+          }
           ctx.restore();
         }
 

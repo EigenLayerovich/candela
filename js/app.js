@@ -2138,7 +2138,7 @@
     const footer = [];
     let m, poll = null;
     if (PREVIEW || !MD.ibkr || !MD.ibkr.served()) {
-      body.append(h('p', {}, 'Interactive Brokers works in the Baizak Charts Windows app, or when Baizak Charts is opened from its server (node server.js) on the computer where IB Gateway runs.'));
+      body.append(h('p', {}, 'Interactive Brokers works in the Baizak Charts desktop app (Windows or Mac), or when Baizak Charts is opened from its server (node server.js) on the computer where IB Gateway runs.'));
       m = openModal('Interactive Brokers', body, { footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: () => m.close() }, 'OK')] });
       return;
     }
@@ -3234,7 +3234,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     if (cur && (cur.running || Date.now() - cur.at < 90e3)) return cur;
     const st = (scr[venue] = { at: Date.now(), rows: cur ? cur.rows : [], done: 0, total: 0, error: null, running: true });
     SCR.scan(venue, { top: state.scrTop || 100, onProgress: (rows, done, total) => { st.rows = rows; st.done = done; st.total = total; onChange(); }, isStopped: () => scr[venue] !== st })
-      .then(() => { st.running = false; st.at = Date.now(); onChange(); }, (e) => { st.running = false; st.error = e.geo ? 'blocked in your region' : e.needsServer ? 'needs the Windows app or node server.js' : e.message; onChange(); });
+      .then(() => { st.running = false; st.at = Date.now(); onChange(); }, (e) => { st.running = false; st.error = e.geo ? 'blocked in your region' : e.needsServer ? 'needs the desktop app or node server.js' : e.message; onChange(); });
     return st;
   }
   const SCR_COLS = [
@@ -3656,7 +3656,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     box.append(h('div', { class: 'ax-cols' }, h('span', {}, 'Exchange'), h('span', {}, 'Last'), h('span', {}, '24h'), h('span', { title: 'Difference from the price on this chart' }, 'vs chart')));
     for (const r of acrossRows) {
       if (!r.id) {
-        const why = r.problem ? (r.problem.geo ? 'blocked in your region' : r.problem.needsServer ? 'needs the Windows app' : 'unavailable') : 'not listed';
+        const why = r.problem ? (r.problem.geo ? 'blocked in your region' : r.problem.needsServer ? 'needs the desktop app' : 'unavailable') : 'not listed';
         box.append(h('div', { class: 'ax-row na', title: r.problem ? r.problem.message : `${acrossBase} isn't traded on ${r.name}` },
           h('span', { class: 'ax-name' }, r.name), h('span', { class: 'ax-na' }, why)));
         continue;
@@ -5118,7 +5118,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         h('button', { class: 'icon-btn', title: 'Later', onclick: close }, '✕')),
       notes ? h('div', { class: 'update-notes' }, notes) : null,
       h('p', { class: 'muted' }, desktop
-        ? 'Download it, quit Baizak Charts from the tray icon, and run the new file. Your charts and alerts are kept.'
+        ? (window.candelaDesktop.platform === 'darwin' ? 'Download the .dmg, quit Baizak Charts (⌘Q), and drag the new version into Applications. Your charts and alerts are kept.'
+          : 'Download it, quit Baizak Charts from the tray icon, and run the new file. Your charts and alerts are kept.')
         : 'To update, get the new files (git pull, or download them again) and restart node server.js.'),
       h('div', { class: 'update-btns' },
         h('button', { class: 'btn ghost', onclick: () => { lsSet('candela.skipVersion', latest); close(); } }, 'Skip this version'),

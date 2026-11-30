@@ -1,4 +1,8 @@
-## New in 1.29.1
+## New in 1.30.0
+
+- **Baizak Charts for Mac**: Baizak-Charts-1.30.0-mac.dmg, one app for Apple silicon and Intel Macs, with the alert server built in, a menu-bar icon, the usual ⌘ shortcuts, notifications and *Open at login*. The first time, macOS asks you to allow it: System Settings → Privacy & Security → Open Anyway.
+
+## In 1.29.1
 
 - Fixes *Copy image to clipboard* in the Windows app ("This browser didn't allow copying the image").
 

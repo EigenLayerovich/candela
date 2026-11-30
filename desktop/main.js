@@ -8,6 +8,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMai
 const path = require('path');
 const fs = require('fs');
 
+const MAC = process.platform === 'darwin';
 const APP_ID = 'com.candela.charts'; // must match "appId" in package.json (Windows uses it for notifications)
 const PORTS = [47821, 47822, 47823, 47824, 47825]; // fixed, so saved charts (stored per address) are found again
 const ROOT = path.join(__dirname, '..');
@@ -65,7 +66,13 @@ async function boot() {
   loadPrefs();
   ensureStartMenuShortcut();
   moveLoginItem();
-  Menu.setApplicationMenu(null);
+  // Windows: no menu bar. Mac: the usual app menu, which also gives ⌘C, ⌘V, ⌘Q, ⌘R and full screen
+  Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([
+    { role: 'appMenu' },
+    { role: 'editMenu' },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+    { role: 'windowMenu' },
+  ]) : null);
   // the alert server keeps its data in the user's app-data folder, not next to the program
   server = require(path.join(ROOT, 'server.js'));
   const dataFile = path.join(app.getPath('userData'), 'server-state.json');
@@ -92,7 +99,8 @@ async function boot() {
   });
 
   createTray();
-  const hidden = process.argv.includes('--hidden'); // started with Windows: stay in the tray
+  // started with Windows: stay in the tray (a Mac login item has no arguments: it opens hidden through the system)
+  const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden);
   createWindow(!hidden);
 }
 
@@ -106,7 +114,7 @@ function createWindow(show) {
   const b = prefs.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow({
     ...b, minWidth: 720, minHeight: 480, show: false, title: 'Baizak Charts', backgroundColor: '#0F1218',
-    icon: icon('icon-256.png'), autoHideMenuBar: true,
+    icon: MAC ? undefined : icon('icon-256.png'), autoHideMenuBar: true, // (a Mac app's icon comes from its bundle)
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
@@ -151,7 +159,8 @@ function createWindow(show) {
     if (!prefs.trayHintShown) {
       prefs.trayHintShown = true;
       savePrefs();
-      notify('Baizak Charts is still running in the system tray, so your alerts keep working. Right-click the tray icon to quit.', 'Baizak Charts keeps running');
+      notify(MAC ? 'Baizak Charts is still running in the menu bar, so your alerts keep working. Quit with ⌘Q or from its menu-bar icon.'
+        : 'Baizak Charts is still running in the system tray, so your alerts keep working. Right-click the tray icon to quit.', 'Baizak Charts keeps running');
     }
   });
   win.on('closed', () => { win = null; });
@@ -166,11 +175,12 @@ function showWindow() {
 
 // ---------------------------------------------------------------- tray
 function createTray() {
-  const img = nativeImage.createFromPath(icon('tray-32.png')).resize({ width: 16, height: 16 });
+  // Mac: a black-and-transparent "template" icon, which macOS tints for light and dark menu bars
+  const img = MAC ? nativeImage.createFromPath(icon('trayTemplate.png')) : nativeImage.createFromPath(icon('tray-32.png')).resize({ width: 16, height: 16 });
+  if (MAC) img.setTemplateImage(true);
   tray = new Tray(img);
   tray.setToolTip('Baizak Charts: charts and alerts');
-  tray.on('click', showWindow);
-  tray.on('double-click', showWindow);
+  if (!MAC) { tray.on('click', showWindow); tray.on('double-click', showWindow); } // (on a Mac, a click opens the menu)
   refreshTrayMenu();
 }
 
@@ -179,7 +189,7 @@ function createTray() {
 const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--hidden'] });
 
 function refreshTrayMenu() {
-  const login = app.getLoginItemSettings(loginItem());
+  const login = app.getLoginItemSettings(MAC ? undefined : loginItem());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Baizak Charts', click: showWindow },
     { type: 'separator' },
@@ -188,8 +198,8 @@ function refreshTrayMenu() {
       click: (item) => { prefs.closeToTray = item.checked; savePrefs(); },
     },
     {
-      label: 'Start with Windows (in the tray)', type: 'checkbox', checked: !!login.openAtLogin,
-      click: (item) => { app.setLoginItemSettings({ ...loginItem(), openAtLogin: item.checked }); refreshTrayMenu(); },
+      label: MAC ? 'Open at login (in the menu bar)' : 'Start with Windows (in the tray)', type: 'checkbox', checked: !!login.openAtLogin,
+      click: (item) => { app.setLoginItemSettings(MAC ? { openAtLogin: item.checked, openAsHidden: true } : { ...loginItem(), openAtLogin: item.checked }); refreshTrayMenu(); },
     },
     { type: 'separator' },
     { label: 'Quit Baizak Charts', click: () => { quitting = true; app.quit(); } },
@@ -199,13 +209,15 @@ function refreshTrayMenu() {
 // ---------------------------------------------------------------- notifications
 function notify(body, title = 'Baizak Charts alert') {
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title, body: body.replace(/^🔔 /, ''), icon: icon('icon-256.png') });
+  const n = new Notification({ title, body: body.replace(/^🔔 /, ''), icon: MAC ? undefined : icon('icon-256.png') });
   n.on('click', showWindow);
   n.show();
 }
 
 // ---------------------------------------------------------------- quitting
 app.on('before-quit', () => { quitting = true; });
+// Mac: clicking the Dock icon brings the window back
+app.on('activate', () => { if (port) showWindow(); });
 app.on('will-quit', (e) => {
   if (!server || stopping) return;
   // save alerts and close the server first. Electron ignores a second app.quit() once quitting has

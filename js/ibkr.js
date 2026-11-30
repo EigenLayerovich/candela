@@ -15,7 +15,7 @@
     const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     return !(nav && Array.isArray(nav.serverTiming) && !nav.serverTiming.some((e) => e.name === 'candela'));
   };
-  const NEEDS_SERVER = 'Interactive Brokers works in the Baizak Charts Windows app, or when Baizak Charts is opened from its server (node server.js).';
+  const NEEDS_SERVER = 'Interactive Brokers works in the Baizak Charts desktop app (Windows or Mac), or when Baizak Charts is opened from its server (node server.js).';
 
   async function api(method, path, body) {
     if (!served()) throw Object.assign(new Error(NEEDS_SERVER), { fatal: true, needsServer: true });

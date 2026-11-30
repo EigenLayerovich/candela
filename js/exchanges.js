@@ -33,7 +33,7 @@
   async function get(ex, url) {
     if (!inBrowser || ex.cors === true) return readJSON(await fetch(url), ex);
     if (ex.cors === false) {
-      if (!proxyBase) throw err(`${ex.name} doesn't let web pages load its data directly. Use the Baizak Charts Windows app, or open Baizak Charts from node server.js.`, { fatal: true, needsServer: true });
+      if (!proxyBase) throw err(`${ex.name} doesn't let web pages load its data directly. Use the Baizak Charts desktop app (Windows or Mac), or open Baizak Charts from node server.js.`, { fatal: true, needsServer: true });
       return readJSON(await viaProxy(url), ex);
     }
     // not sure: try directly, then through the server

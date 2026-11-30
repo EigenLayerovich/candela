@@ -1,6 +1,7 @@
-# Builds the Windows app on a real Windows machine, tests it, and publishes it on the Releases page.
+# Builds the Windows and Mac apps on real Windows and Mac machines, tests them, and publishes them on the
+# Releases page.
 # Runs on every push to main, and on demand from the Actions tab ("Run workflow").
-name: Windows build
+name: Desktop build
 
 on:
   push:
@@ -86,16 +87,84 @@ jobs:
           'Portable app runs'
           Stop-Process -Name 'Baizak Charts' -Force -ErrorAction SilentlyContinue
 
+      - name: Keep the Windows files for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Baizak-Charts-Setup-*.exe
+            dist/Baizak-Charts-*-portable.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install build tools
+        run: npm ci
+
+      - name: Build the Mac app (Apple silicon and Intel)
+        run: npx electron-builder --mac dmg --universal --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false # no Apple Developer ID: ad-hoc signed
+
+      - name: Test the Mac app (start it, check it, quit)
+        run: |
+          set -e
+          v=$(node -p "require('./package.json').version")
+          dmg="dist/Baizak-Charts-$v-mac.dmg"
+          test -f "$dmg"
+          # open the disk image like a user would and run the app from it
+          hdiutil attach "$dmg" -nobrowse -mountpoint /tmp/bzk
+          app="/tmp/bzk/Baizak Charts.app"
+          codesign --verify --deep "$app" && echo 'Signature (ad-hoc): OK'
+          lipo -archs "$app/Contents/MacOS/Baizak Charts"
+          "$app/Contents/MacOS/Baizak Charts" > /tmp/bzk.log 2>&1 &
+          pid=$!
+          ok=0
+          for i in $(seq 1 90); do
+            sleep 1
+            if curl -sf http://127.0.0.1:47821/api/status | grep -q candela-alert-server; then ok=1; break; fi
+          done
+          if [ $ok != 1 ]; then cat /tmp/bzk.log; echo 'The Mac app did not start its alert server'; exit 1; fi
+          curl -sf http://127.0.0.1:47821/ | grep -q '<title>Baizak Charts' || { echo 'The app page did not load'; exit 1; }
+          echo 'Mac app runs: alert server and app page respond'
+          kill $pid || true
+          sleep 3
+          hdiutil detach /tmp/bzk -force || true
+
+      - name: Keep the Mac file for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/Baizak-Charts-*-mac.dmg
+          if-no-files-found: error
+
+  publish:
+    needs: [build, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+
       - name: Publish on the Releases page
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $tag = "v$v"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "Baizak Charts $v" --notes-file desktop/RELEASE_NOTES.md --target $env:GITHUB_SHA
-          }
-          gh release upload $tag "dist\Baizak-Charts-Setup-$v.exe" "dist\Baizak-Charts-$v-portable.exe" --clobber
-          "Published: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          v=$(node -p "require('./package.json').version")
+          tag="v$v"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --title "Baizak Charts $v" --notes-file desktop/RELEASE_NOTES.md --target "$GITHUB_SHA"
+          fi
+          gh release upload "$tag" out/windows/* out/mac/* --clobber
+          echo "Published: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"

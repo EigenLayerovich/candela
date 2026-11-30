@@ -247,7 +247,7 @@
         const m = {};
         for (const [coin, rate, hours] of await FUNDING_SOURCES[n]()) if (isFinite(rate) && coin) m[coin.replace(/^1000+(?=[A-Z])/, '')] = { rate, hours: hours || 8 };
         out[n] = m;
-      } catch (e) { errors[n] = e.geo ? 'blocked in your region' : e.needsServer ? 'needs the Windows app or node server.js' : 'unavailable'; }
+      } catch (e) { errors[n] = e.geo ? 'blocked in your region' : e.needsServer ? 'needs the desktop app or node server.js' : 'unavailable'; }
     }));
     return { exchanges: names, data: out, errors };
   }

@@ -40,6 +40,23 @@ also start a build from the *Actions* tab → *Windows build* → *Run workflow*
 in `dist/`. On Linux, `npm run dist:win-linux` builds the portable app and `npm run installer:win-linux`
 the installer (needs NSIS). Run it during development with `npm start`.
 
+## Mac app
+
+Download **Baizak-Charts-x.y.z-mac.dmg** from the Releases page, open it and drag *Baizak Charts* into
+*Applications*. One file for Apple silicon (M1–M4) and Intel Macs, macOS 12 or newer.
+
+**"Apple could not verify…".** The app isn't signed with a paid Apple Developer ID, so macOS blocks it
+the first time. Open it once (it is refused), then go to *System Settings → Privacy & Security*, scroll
+down and click **Open Anyway** next to Baizak Charts, and confirm. After that it opens normally. (Or, in
+Terminal: `xattr -dr com.apple.quarantine "/Applications/Baizak Charts.app"`.)
+
+It works like the Windows app: the alert server is built in, and closing the window keeps it running in
+the **menu bar** (the candle icon at the top right) so alerts keep working; quit with ⌘Q or from that
+icon, where *Open at login* starts it quietly when you log in. Alerts show as macOS notifications (allow
+them when asked, or in *System Settings → Notifications*). Your data is in
+`~/Library/Application Support/Candela`. To update, quit it, then drag the new version into
+*Applications* (replace).
+
 ## Run it in a browser
 
 It's plain HTML/JS with no build step. The easiest way is the included server

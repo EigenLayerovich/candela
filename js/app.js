@@ -4246,7 +4246,12 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     toast(msg, 'alert', 0);
     beep();
     if (window.candelaDesktop) { if (!fromServer) window.candelaDesktop.notify(msg); return; }
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Baizak Charts alert', { body: msg }); } catch (e) { /* ignore */ }
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      // the web version on a phone can only notify through its service worker
+      if (swReg) swReg.showNotification('Baizak Charts alert', { body: msg, icon: 'web-icons/icon-192.png', tag: 'alert-' + Date.now() });
+      else new Notification('Baizak Charts alert', { body: msg });
+    } catch (e) { /* ignore */ }
   }
 
   function fireAlert(a, price, lineRes, rectRes) {
@@ -5692,6 +5697,11 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   setInterval(() => { for (const s of slots) if (s.chart.live) s.chart.invalidate(); }, 1000);
 
   // ------------------------------------------------------------------ boot
+  // the web version (served over https, e.g. GitHub Pages): installable, and notifications on phones
+  let swReg = null;
+  if (location.protocol === 'https:' && 'serviceWorker' in navigator && !window.candelaDesktop && !PREVIEW) {
+    navigator.serviceWorker.register('sw.js').then((r) => { swReg = r; }, () => {});
+  }
   buildHeader();
   buildToolbar();
   if (PREVIEW) {

@@ -90,6 +90,24 @@ notifications; iOS pauses apps in the background, so for alerts around the clock
 Mac app running and send them to your phone (Alerts → Server: Telegram or ntfy). Interactive Brokers
 needs the desktop app.
 
+## Web version
+
+**https://eigenlayerovich.github.io/candela/**: the same app in any browser, on a computer or a phone,
+nothing to install. It is published from this repository by GitHub Pages on every push to `main`
+(one-time setup: *Settings → Pages → Source: GitHub Actions*). If the repository is renamed to
+`baizak-charts`, the address becomes `https://eigenlayerovich.github.io/baizak-charts/`.
+
+- **Install it like an app**: on an iPhone, Safari → Share → *Add to Home Screen*; on Android, Chrome →
+  ⋮ → *Install app*; on a computer, Chrome or Edge → the install icon in the address bar. It then opens
+  full screen with its own icon.
+- Your charts, drawings and settings are kept in that browser (separately from the desktop apps).
+- Alerts run while the page is open and show as notifications (on an iPhone, only from the home-screen
+  app). For alerts around the clock, keep the Windows or Mac app running and send them to Telegram or
+  ntfy.
+- What needs a desktop app: KuCoin, MEXC, HTX and Bitfinex (they don't let web pages load their data), the
+  alert server, and Interactive Brokers. Everything else works: Binance, Bybit, OKX, Bitget, Gate.io,
+  Kraken, Coinbase, Hyperliquid, stocks, every indicator and tool.
+
 ## Run it in a browser
 
 It's plain HTML/JS with no build step. The easiest way is the included server

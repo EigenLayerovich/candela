@@ -1,4 +1,8 @@
-## New in 1.31.0
+## New in 1.32.0
+
+- **Web version**: https://eigenlayerovich.github.io/candela/ opens Baizak Charts in any browser, on a computer or a phone, and can be installed on the home screen (iPhone: Share → Add to Home Screen) to open full screen like an app.
+
+## In 1.31.0
 
 - **iPhone and iPad app** (the `ios` folder, an Xcode project): install Baizak Charts on your own iPhone from a Mac with Xcode and a free Apple ID; see the README. Copying chart images goes to the iPhone clipboard, saved files open the share sheet, alerts show as iPhone notifications while the app is open.
 

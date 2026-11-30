@@ -142,7 +142,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# the same index.html, css and js as the Windows and Mac apps, from the folder above\nset -e\nWEB=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/web\"\nrm -rf \"$WEB\"\nmkdir -p \"$WEB\"\ncp \"$SRCROOT/../index.html\" \"$SRCROOT/../package.json\" \"$WEB/\"\ncp -R \"$SRCROOT/../css\" \"$SRCROOT/../js\" \"$WEB/\"\n";
+			shellScript = "# the same index.html, css and js as the Windows and Mac apps, from the folder above\nset -e\nWEB=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/web\"\nrm -rf \"$WEB\"\nmkdir -p \"$WEB\"\ncp \"$SRCROOT/../index.html\" \"$SRCROOT/../package.json\" \"$SRCROOT/../manifest.webmanifest\" \"$WEB/\"\ncp -R \"$SRCROOT/../css\" \"$SRCROOT/../js\" \"$SRCROOT/../web-icons\" \"$WEB/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -214,7 +214,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.31.0;
+				MARKETING_VERSION = 1.32.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -244,7 +244,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.31.0;
+				MARKETING_VERSION = 1.32.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;

@@ -504,7 +504,7 @@ const PROXY_ALLOW = [
   ['api-pub.bitfinex.com', /^\/v2\/(candles\/trade:[0-9a-zA-Z]+:t[A-Z0-9:]+\/hist|ticker\/t[A-Z0-9:]+|conf\/pub:list:pair:exchange)$/],
 ];
 const isLoopback = (h) => ['127.0.0.1', 'localhost', '::1', '0:0:0:0:0:0:0:1'].includes(h) || h.startsWith('127.');
-const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 function send(res, status, data, headers = {}) {
   const body = typeof data === 'string' ? data : JSON.stringify(data);
@@ -531,8 +531,8 @@ function tokenOk(req, url) {
 
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
-  // only the app itself: index.html, css/ and js/ (never server.js or the data folder)
-  if (!(rel === 'index.html' || /^(css|js)\/[A-Za-z0-9._-]+$/.test(rel))) return send(res, 404, 'Not found');
+  // only the app itself: index.html, css/, js/ and its icons (never server.js or the data folder)
+  if (!(rel === 'index.html' || rel === 'manifest.webmanifest' || /^(css|js|web-icons)\/[A-Za-z0-9._-]+$/.test(rel))) return send(res, 404, 'Not found');
   const file = path.join(ROOT, rel);
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, 'Not found');

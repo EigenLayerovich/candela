@@ -1,4 +1,8 @@
-## New in 1.30.0
+## New in 1.31.0
+
+- **iPhone and iPad app** (the `ios` folder, an Xcode project): install Baizak Charts on your own iPhone from a Mac with Xcode and a free Apple ID; see the README. Copying chart images goes to the iPhone clipboard, saved files open the share sheet, alerts show as iPhone notifications while the app is open.
+
+## In 1.30.0
 
 - **Baizak Charts for Mac**: Baizak-Charts-1.30.0-mac.dmg, one app for Apple silicon and Intel Macs, with the alert server built in, a menu-bar icon, the usual ⌘ shortcuts, notifications and *Open at login*. The first time, macOS asks you to allow it: System Settings → Privacy & Security → Open Anyway.
 

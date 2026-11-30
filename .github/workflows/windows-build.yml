@@ -147,6 +147,40 @@ jobs:
           path: dist/Baizak-Charts-*-mac.dmg
           if-no-files-found: error
 
+  ios:
+    # the iPhone app isn't published (it is installed from Xcode); this checks that it builds and starts
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the iPhone app for the simulator
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/BaizakCharts.xcodeproj -target BaizakCharts -configuration Debug \
+            -sdk iphonesimulator -arch arm64 CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/ios/build" build | tail -25
+          app=ios/build/Debug-iphonesimulator/BaizakCharts.app
+          test -f "$app/web/index.html" && test -f "$app/web/js/app.js" && echo 'Web app bundled: OK'
+
+      - name: Run it in the iPhone simulator
+        run: |
+          set -e
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if 'iPhone' in x['name'] and 'Pro Max' in x['name']))")
+          echo "Simulator: $udid"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" ios/build/Debug-iphonesimulator/BaizakCharts.app
+          xcrun simctl launch "$udid" com.baizakcharts.app
+          sleep 25
+          xcrun simctl io "$udid" screenshot ios-portrait.png
+          xcrun simctl spawn "$udid" log show --last 2m --predicate 'process == "BaizakCharts"' --style compact | tail -20 || true
+
+      - name: Keep the screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshot
+          path: ios-portrait.png
+
   publish:
     needs: [build, mac]
     runs-on: ubuntu-latest

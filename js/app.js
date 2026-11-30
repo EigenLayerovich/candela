@@ -150,6 +150,8 @@
   // Opened from the Baizak Charts server (the Windows app or `node server.js`): exchanges that don't allow web
   // pages to load their data (KuCoin) go through the server.
   (() => {
+    // the iPhone app relays these itself (see ios/BaizakCharts/LocalScheme.swift)
+    if (window.candelaDesktop && window.candelaDesktop.platform === 'ios') { MD.setProxy('/api/proxy', ''); return; }
     if (PREVIEW || location.protocol === 'file:') return;
     const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
     if (nav && Array.isArray(nav.serverTiming) && nav.serverTiming.some((e) => e.name === 'candela')) {
@@ -5118,7 +5120,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         h('button', { class: 'icon-btn', title: 'Later', onclick: close }, '✕')),
       notes ? h('div', { class: 'update-notes' }, notes) : null,
       h('p', { class: 'muted' }, desktop
-        ? (window.candelaDesktop.platform === 'darwin' ? 'Download the .dmg, quit Baizak Charts (⌘Q), and drag the new version into Applications. Your charts and alerts are kept.'
+        ? (window.candelaDesktop.platform === 'ios' ? 'On your Mac: get the new files (git pull), open ios/BaizakCharts.xcodeproj in Xcode, connect the iPhone and press Run. Your charts are kept.'
+          : window.candelaDesktop.platform === 'darwin' ? 'Download the .dmg, quit Baizak Charts (⌘Q), and drag the new version into Applications. Your charts and alerts are kept.'
           : 'Download it, quit Baizak Charts from the tray icon, and run the new file. Your charts and alerts are kept.')
         : 'To update, get the new files (git pull, or download them again) and restart node server.js.'),
       h('div', { class: 'update-btns' },

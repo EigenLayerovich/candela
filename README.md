@@ -57,6 +57,39 @@ them when asked, or in *System Settings → Notifications*). Your data is in
 `~/Library/Application Support/Candela`. To update, quit it, then drag the new version into
 *Applications* (replace).
 
+## iPhone and iPad app
+
+The `ios/` folder is an Xcode project: the same app in a native shell, for your own iPhone or iPad. You
+need a Mac with **Xcode** (free from the App Store; for an iPhone on iOS 26, Xcode 26) and a **free Apple
+ID**. No paid developer account is needed for your own devices.
+
+1. On the Mac, get the code: `git clone https://github.com/EigenLayerovich/candela.git` (or download it
+   as a ZIP from GitHub and unzip it).
+2. Open `ios/BaizakCharts.xcodeproj` in Xcode.
+3. Xcode → *Settings → Accounts*: add your Apple ID.
+4. Click the project (top of the left column) → target *BaizakCharts* → *Signing & Capabilities*: tick
+   *Automatically manage signing* and pick your Apple ID as *Team* ("Personal Team"). If Xcode says the
+   bundle identifier is taken, change `com.baizakcharts.app` to something of your own, e.g.
+   `com.yourname.baizakcharts`.
+5. Connect the iPhone with a cable, unlock it, and tap *Trust* on it. On the iPhone, turn on
+   *Settings → Privacy & Security → Developer Mode* (it restarts).
+6. In Xcode's top bar choose your iPhone as the destination and press **Run** (▶).
+7. The first time, the iPhone refuses to open it: go to *Settings → General → VPN & Device Management*,
+   tap your Apple ID under *Developer App* and *Trust*. Then open Baizak Charts.
+
+With a free Apple ID the app works for **7 days**; then connect the iPhone and press Run again (your
+charts, drawings and settings are kept). A paid Apple Developer account ($99 a year) makes it last a
+year and allows TestFlight. To update, get the new code (`git pull`) and press Run.
+
+What's different on the phone: the screen is the same app, so turn the phone sideways for more room;
+the top bar and the bottom bar scroll sideways. Exchanges that need the desktop app's server (KuCoin,
+MEXC, HTX…) work, because the iPhone app relays them itself. *Copy image to clipboard* puts the chart on
+the iPhone clipboard for Telegram or any chat; *Save image*, layout files and CSV exports open the share
+sheet (Save Image, Save to Files, a chat). Alerts run while the app is open and show as iPhone
+notifications; iOS pauses apps in the background, so for alerts around the clock keep the Windows or
+Mac app running and send them to your phone (Alerts → Server: Telegram or ntfy). Interactive Brokers
+needs the desktop app.
+
 ## Run it in a browser
 
 It's plain HTML/JS with no build step. The easiest way is the included server

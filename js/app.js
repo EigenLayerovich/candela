@@ -3127,6 +3127,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     }, 3000);
   }
   function renderWatchlist() {
+    if (wlDrag) { wlDrag.rerender = true; return; } // not while a row is being moved
     const wl = $('#watchlist');
     renderWlHead();
     wl.innerHTML = '';
@@ -3134,7 +3135,11 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     if (!shown.length && state.watchlist.length) wl.appendChild(h('p', { class: 'muted wl-empty' }, state.wl.tab === 'up' ? 'Nothing in your watchlist is up over 24 hours.' : 'Nothing in your watchlist is down over 24 hours.'));
     for (const sym of shown) {
       const q = quotes[sym];
-      const row = h('div', { class: 'wl-row' + (active && sym === active.symbol ? ' active' : ''), 'data-sym': sym, onclick: () => openSymbol(sym) },
+      const row = h('div', { class: 'wl-row' + (active && sym === active.symbol ? ' active' : ''), 'data-sym': sym,
+        onclick: () => { if (Date.now() - wlDragEnd > 250) openSymbol(sym); },
+        oncontextmenu: (e) => { e.preventDefault(); showWlRowMenu(sym, e); },
+        onpointerdown: (e) => wlDragStart(e, row, sym) },
+        h('span', { class: 'wl-grip', title: 'Drag to move', 'aria-hidden': 'true' }),
         h('span', { class: 'wl-sym', title: isIB(sym) ? `${bare(sym)} on Interactive Brokers` : isStock(sym) ? `${bare(sym)} (${MD.isForex(sym) ? 'forex' : 'stock'}, Twelve Data)` : MD.isBStock(sym) ? `${bare(sym)}: Binance bStock tracking ${MD.bStockTicker(sym)}` : exOf(sym) ? `${bare(sym)} on ${exOf(sym).name}` : `${sym} on Binance` },
           bare(sym), exOf(sym) ? h('i', { class: 'ex-tag' + (isIB(sym) ? ' ib' : '') }, exOf(sym).tag) : null),
         h('span', { class: 'wl-last' }, q ? q.c.toFixed(decimalsFor(q.c)) : '—'),
@@ -3148,6 +3153,83 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       if (q) row.classList.add(q.c >= q.o ? 'is-up' : 'is-down');
       wl.appendChild(row);
     }
+  }
+  // ---- arranging the watchlist: drag a row (on touch screens, by its grip), or right-click → Move to top / bottom
+  let wlDrag = null, wlDragEnd = 0;
+  function wlDragStart(e, row, sym) {
+    if (e.button !== 0 || e.target.closest('.wl-x')) return;
+    const touchGrip = e.pointerType !== 'mouse' && e.target.closest('.wl-grip');
+    if (e.pointerType !== 'mouse' && !touchGrip) return; // on a touch screen, a swipe on the row scrolls the list
+    const wl = $('#watchlist');
+    wlDrag = { row, sym, id: e.pointerId, y0: e.clientY, started: !!touchGrip, rerender: false, scroll: null };
+    const begin = () => {
+      if (state.wl.tab !== 'all') { toast('Switch to "All" to arrange the watchlist.', 'info', 2500); return false; }
+      wlDrag.started = true;
+      row.classList.add('dragging');
+      wl.classList.add('wl-arranging');
+      return true;
+    };
+    if (touchGrip && !begin()) { wlDrag = null; return; }
+    if (touchGrip) e.preventDefault();
+    const move = (ev) => {
+      if (!wlDrag || ev.pointerId !== wlDrag.id) return;
+      if (!wlDrag.started) { if (Math.abs(ev.clientY - wlDrag.y0) < 6) return; if (!begin()) { end(); return; } }
+      ev.preventDefault();
+      // put the row before the first row whose middle is below the pointer
+      const rows = [...wl.querySelectorAll('.wl-row')].filter((r) => r !== row);
+      const before = rows.find((r) => { const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (before) { if (row.nextSibling !== before) wl.insertBefore(row, before); } else if (wl.lastElementChild !== row) wl.appendChild(row);
+      // near the top or bottom edge: scroll the list
+      const box = wl.getBoundingClientRect(), edge = 28;
+      clearInterval(wlDrag.scroll);
+      const dir = ev.clientY < box.top + edge ? -1 : ev.clientY > box.bottom - edge ? 1 : 0;
+      if (dir) wlDrag.scroll = setInterval(() => { wl.scrollTop += dir * 8; }, 16);
+    };
+    const end = (ev) => {
+      if (ev && wlDrag && ev.pointerId !== wlDrag.id) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      const d = wlDrag;
+      wlDrag = null;
+      if (!d) return;
+      clearInterval(d.scroll);
+      row.classList.remove('dragging');
+      wl.classList.remove('wl-arranging');
+      if (!d.started) { if (d.rerender) renderWatchlist(); return; }
+      wlDragEnd = Date.now();
+      const order = [...wl.querySelectorAll('.wl-row')].map((r) => r.dataset.sym);
+      if (order.join('|') !== wlShown().join('|') || state.wl.sort) {
+        state.watchlist = order.concat(state.watchlist.filter((x) => !order.includes(x)));
+        if (state.wl.sort) { state.wl.sort = null; toast('Sorting turned off: the watchlist keeps your order.', 'info', 3000); }
+        save();
+      }
+      renderWatchlist();
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  }
+  function moveInWatchlist(sym, where) {
+    const rest = state.watchlist.filter((x) => x !== sym);
+    state.watchlist = where === 'top' ? [sym, ...rest] : [...rest, sym];
+    if (state.wl.sort) state.wl.sort = null;
+    save(); renderWatchlist();
+  }
+  function showWlRowMenu(sym, e) {
+    const menu = $('#ctxMenu');
+    menu.innerHTML = '';
+    const item = (label, fn, cls = '') => menu.appendChild(h('button', { class: 'ctx-item ' + cls, onclick: () => { hideMenus(); fn(); } }, label));
+    const i = state.watchlist.indexOf(sym);
+    item('Open ' + bare(sym), () => openSymbol(sym));
+    if (i > 0 || state.wl.sort) item('Move to top', () => moveInWatchlist(sym, 'top'));
+    if (i < state.watchlist.length - 1 || state.wl.sort) item('Move to bottom', () => moveInWatchlist(sym, 'bottom'));
+    menu.appendChild(h('div', { class: 'ctx-sep' }));
+    item('Remove from watchlist', () => { state.watchlist = state.watchlist.filter((s) => s !== sym); save(); renderWatchlist(); startTickers(); }, 'danger');
+    menu.classList.remove('hidden');
+    const r = menu.getBoundingClientRect();
+    menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
   }
   const fmtChg = (q) => { const p = ((q.c - q.o) / q.o) * 100; return (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; };
   const fmtVol = (v) => (v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : v.toFixed(0));

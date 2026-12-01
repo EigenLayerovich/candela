@@ -209,8 +209,17 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .wl-cols { font-size: 11px; color: var(--muted); padding-bottom: 4px; }
 .wl-cols span:not(:first-child) { text-align: right; }
 .scroll { overflow-y: auto; min-height: 0; }
-.wl-row { height: 32px; cursor: pointer; position: relative; font-variant-numeric: tabular-nums; }
+.wl-row { height: 32px; cursor: pointer; position: relative; font-variant-numeric: tabular-nums; user-select: none; }
 .wl-row:hover { background: var(--panel-2); }
+/* moving a row: grab it (on touch screens by the grip at its left edge) */
+.wl-grip { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); width: 8px; height: 14px; opacity: 0; cursor: grab; touch-action: none;
+  background: radial-gradient(circle, var(--muted) 1.1px, transparent 1.4px) 0 0 / 4px 4.5px; }
+.wl-row:hover .wl-grip { opacity: 0.7; }
+@media (pointer: coarse) { .wl-grip { opacity: 0.5; width: 12px; left: 0; } }
+.wl-row.dragging { background: var(--panel-2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); z-index: 3; cursor: grabbing; }
+.wl-row.dragging .wl-grip { opacity: 1; }
+.wl-arranging { user-select: none; cursor: grabbing; }
+.wl-arranging .wl-row:not(.dragging) { transition: background 0.1s; }
 .wl-row.active { background: var(--accent-soft); }
 .wl-sym { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wl-last { text-align: right; color: var(--text); }

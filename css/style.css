@@ -78,9 +78,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   scrollbar-width: none;
 }
 .topbar::-webkit-scrollbar { display: none; }
-.brand { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #fff; margin-right: 4px; flex: none; }
-.brand svg { width: 20px; height: 20px; }
-.brand rect { fill: #fff; stroke: none; }
+.brand { display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; flex: none; }
+.brand svg { width: 32px; height: 32px; display: block; stroke: none; } /* (its own colors: not the toolbar icons' outline style) */
 .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; flex: none; }
 .symbol-btn, .hbtn, .tf, .tf-more, .select {
   height: 32px;

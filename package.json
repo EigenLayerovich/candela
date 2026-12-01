@@ -1,7 +1,7 @@
 {
   "name": "candela",
   "productName": "Baizak Charts",
-  "version": "1.32.1",
+  "version": "1.33.0",
   "description": "Free charting: live crypto and stocks, indicators, custom scripts and alerts",
   "main": "desktop/main.js",
   "author": "Baizak Charts",
@@ -84,7 +84,7 @@
         }
       ],
       "category": "public.app-category.finance",
-      "icon": "desktop/build/icon.png",
+      "icon": "desktop/build/icon-mac.png",
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,

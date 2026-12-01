@@ -1,4 +1,8 @@
-## New in 1.32.1
+## New in 1.33.0
+
+- **New icon**: a gold B whose stem is a green candle, with a rising gold arrow. On Windows (program, taskbar, tray), Mac (Dock, menu bar), iPhone, the web version (browser tab, home screen) and in the app's top bar.
+
+## In 1.32.1
 
 - Fixes the blank icon of a taskbar pin (or desktop / Start menu shortcut) left over from before the rename: Baizak Charts now points old shortcuts at itself when it starts.
 

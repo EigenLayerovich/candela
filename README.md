@@ -627,6 +627,9 @@ with the live price until the day closes, as on other charting apps. It works fo
   *Rename…* and *Delete*.
 - **Watchlist**: *All / Gainers / Losers* tabs, a 24h volume column, and sorting by any column (click its
   header; again to reverse; a third time for your own order).
+- **Arrange the watchlist**: drag a symbol up or down (on a phone or tablet, by the ⋮⋮ grip at its left
+  edge), or right-click it → *Move to top* / *Move to bottom*. Dragging while the list is sorted keeps the
+  order you see and turns sorting off.
 - **Keyboard shortcuts**: press `?` (or right-click the chart → *Keyboard shortcuts*) for the full list.
 - **Indicator templates** (Indicators → *Templates*): save a chart's indicators under a name and apply them
   to any chart in one click.

@@ -1,4 +1,8 @@
-## New in 1.33.0
+## New in 1.33.1
+
+- **Arrange your watchlist**: drag symbols up and down (on phones and tablets by the grip at the left of each row), or right-click a symbol → Move to top / Move to bottom.
+
+## In 1.33.0
 
 - **New icon**: a gold B whose stem is a green candle, with a rising gold arrow. On Windows (program, taskbar, tray), Mac (Dock, menu bar), iPhone, the web version (browser tab, home screen) and in the app's top bar.
 

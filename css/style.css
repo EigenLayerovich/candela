@@ -544,6 +544,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .ltype-toggle.on .switch::after { transform: translateX(14px); }
 
 /* ---- new version notice */
+.update-progress { height: 5px; border-radius: 3px; background: var(--panel-2); overflow: hidden; margin: 2px 0 6px; }
+.update-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
 .update-note { position: fixed; left: 16px; bottom: 16px; z-index: 80; width: min(380px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: var(--shadow); padding: 12px 14px; animation: toastIn 0.2s ease-out; }
 .update-head { display: flex; align-items: baseline; gap: 2px; }
 .update-head .icon-btn { margin-left: auto; }

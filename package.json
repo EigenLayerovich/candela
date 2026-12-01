@@ -1,7 +1,7 @@
 {
   "name": "candela",
   "productName": "Baizak Charts",
-  "version": "1.33.1",
+  "version": "1.34.0",
   "description": "Free charting: live crypto and stocks, indicators, custom scripts and alerts",
   "main": "desktop/main.js",
   "author": "Baizak Charts",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@stoqey/ib": "1.6.15",
+    "electron-updater": "6.8.11",
     "rxjs": "7.8.2"
   },
   "devDependencies": {
@@ -92,6 +93,12 @@
     },
     "dmg": {
       "title": "Baizak Charts ${version}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/EigenLayerovich/candela/releases/latest/download"
+      }
+    ]
   }
 }

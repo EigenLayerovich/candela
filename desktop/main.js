@@ -4,7 +4,7 @@
  * window keeps Baizak Charts running in the system tray, so alerts keep working; quit from the tray icon.
  * Alerts appear as Windows notifications (and on your phone/chat if you set that up in Alerts → Server). */
 'use strict';
-const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard, ClipboardItem } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard, ClipboardItem, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -116,6 +116,10 @@ async function boot() {
   server.events.on('fired', (ev) => notify(ev.message));
   ipcMain.on('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
   ipcMain.on('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
+  ipcMain.on('candela:update-mode', (e) => { e.returnValue = updateMode(); });
+  ipcMain.handle('candela:update-start', (_e, version) => startUpdate(version));
+  ipcMain.handle('candela:update-state', () => update);
+  ipcMain.on('candela:update-install', () => installUpdate());
   // chart snapshots, to paste into a chat. Electron 45 replaced clipboard.writeImage with the web-style
   // clipboard.write([new ClipboardItem(…)]); older versions still have writeImage.
   ipcMain.handle('candela:copy-image', async (_e, url) => {
@@ -130,6 +134,16 @@ async function boot() {
   });
 
   createTray();
+  // a test of the whole update path (used by the release checks): update from BAIZAK_UPDATE_FEED right away
+  const marker = path.join(app.getPath('userData'), 'update-selftest.done');
+  if (process.env.BAIZAK_UPDATE_SELFTEST && fs.existsSync(marker)) { updLog('self-test: restarted after the update'); fs.rmSync(marker, { force: true }); }
+  else if (process.env.BAIZAK_UPDATE_SELFTEST) {
+    updLog('self-test: start');
+    startUpdate().then(() => {
+      updLog('self-test: state', update.state);
+      if (update.state === 'ready') { fs.writeFileSync(marker, update.version); setTimeout(installUpdate, 1000); } // (the new start finds the marker and doesn't update again)
+    });
+  }
   // started with Windows: stay in the tray (a Mac login item has no arguments: it opens hidden through the system)
   const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden);
   createWindow(!hidden);
@@ -223,6 +237,7 @@ function refreshTrayMenu() {
   const login = app.getLoginItemSettings(MAC ? undefined : loginItem());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Baizak Charts', click: showWindow },
+    ...(update.state === 'ready' && !update.file ? [{ label: `Restart and update to ${update.version}`, click: installUpdate }] : []),
     { type: 'separator' },
     {
       label: 'Keep running when the window is closed', type: 'checkbox', checked: prefs.closeToTray,
@@ -235,6 +250,80 @@ function refreshTrayMenu() {
     { type: 'separator' },
     { label: 'Quit Baizak Charts', click: () => { quitting = true; app.quit(); } },
   ]));
+}
+
+// ---------------------------------------------------------------- updates
+// Windows (installed): download and install from the app (electron-updater; the release carries latest.yml).
+// Mac: the app isn't signed with an Apple Developer ID, so macOS won't let it replace itself: it downloads
+// the new .dmg and opens it. The portable .exe and unpacked runs keep the "download from GitHub" link.
+const RELEASES = 'https://github.com/EigenLayerovich/candela/releases';
+const updateMode = () => (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? null : 'install') : MAC ? 'download' : null);
+let update = { state: 'idle' }, updater = null;
+const updLog = (...a) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} ${a.join(' ')}\n`); } catch (e) { /* ignore */ } };
+function setUpdate(u) {
+  update = u;
+  if (u.state !== 'downloading' || u.percent % 5 === 0) updLog('update:', JSON.stringify(u));
+  if (win && !win.isDestroyed()) win.webContents.send('candela:update', u);
+  if (tray && (u.state === 'ready' || u.state === 'idle')) refreshTrayMenu();
+}
+function getUpdater() {
+  if (updater) return updater;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = false;          // only when you click "Update now"
+  autoUpdater.autoInstallOnAppQuit = false;  // and installed when you click "Restart and update"
+  autoUpdater.setFeedURL({ provider: 'generic', url: process.env.BAIZAK_UPDATE_FEED || RELEASES + '/latest/download' });
+  autoUpdater.logger = { info: (m) => updLog('updater:', m), warn: (m) => updLog('updater warn:', m), error: (m) => updLog('updater error:', m), debug() {} };
+  autoUpdater.on('download-progress', (p) => setUpdate({ state: 'downloading', version: update.version, percent: Math.floor(p.percent || 0) }));
+  autoUpdater.on('update-downloaded', (info) => setUpdate({ state: 'ready', version: info.version }));
+  updater = autoUpdater;
+  return updater;
+}
+async function startUpdate(wanted) {
+  const mode = updateMode();
+  if (!mode || update.state === 'downloading' || update.state === 'checking' || update.state === 'ready') return update;
+  try {
+    if (mode === 'install') {
+      setUpdate({ state: 'checking' });
+      const u = getUpdater(), r = await u.checkForUpdates();
+      if (!r || !r.isUpdateAvailable) { setUpdate({ state: 'none' }); return update; }
+      setUpdate({ state: 'downloading', version: r.updateInfo.version, percent: 0 });
+      await u.downloadUpdate();
+    } else await downloadDmg(String(wanted || '').replace(/[^\d.]/g, ''));
+  } catch (e) {
+    setUpdate({ state: 'error', version: update.version, message: e.friendly ? e.message : 'The download failed. Check your connection and try again, or download it from GitHub.' });
+    updLog('update failed:', e && e.stack ? e.stack : e);
+  }
+  return update;
+}
+// Mac: the new .dmg into Downloads, then open it in Finder
+async function downloadDmg(version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw Object.assign(new Error('Unknown version'), { friendly: true });
+  const name = `Baizak-Charts-${version}-mac.dmg`, file = path.join(app.getPath('downloads'), name);
+  setUpdate({ state: 'downloading', version, percent: 0 });
+  const res = await net.fetch(`${RELEASES}/download/v${version}/${name}`);
+  if (res.status === 404) throw Object.assign(new Error(`The Mac version of ${version} is still being built. Try again in a little while.`), { friendly: true });
+  if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+  const total = +res.headers.get('content-length') || 0, out = fs.createWriteStream(file + '.part'), reader = res.body.getReader();
+  let got = 0, last = -1;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
+    const pct = total ? Math.floor((got / total) * 100) : 0;
+    if (pct !== last) { last = pct; setUpdate({ state: 'downloading', version, percent: pct }); }
+  }
+  await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
+  fs.renameSync(file + '.part', file);
+  setUpdate({ state: 'ready', version, file });
+  shell.openPath(file);
+}
+function installUpdate() {
+  if (update.state !== 'ready') return;
+  if (update.file) { shell.openPath(update.file); return; } // Mac: show the disk image again
+  updLog('installing', update.version);
+  quitting = true; // let the window close
+  getUpdater().quitAndInstall(true, true); // quietly, then start the new version
 }
 
 // ---------------------------------------------------------------- notifications

@@ -5173,7 +5173,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   // ---- "a new version is available": compare with the latest release on GitHub
   // Only where the version is known: the Windows app, or the page served by node server.js.
   // the repository is being renamed from candela to baizak-charts: ask under the new name, then the old one
-  const RELEASES = 'https://github.com/EigenLayerovich/baizak-charts/releases/latest';
+  const RELEASES = 'https://github.com/EigenLayerovich/candela/releases/latest';
   const RELEASES_APIS = ['https://api.github.com/repos/EigenLayerovich/baizak-charts/releases/latest', 'https://api.github.com/repos/EigenLayerovich/candela/releases/latest'];
   const verNum = (v) => String(v || '').replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
   const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
@@ -5216,7 +5216,42 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         h('button', { class: 'btn ghost', onclick: close }, 'Later'),
         h('button', { class: 'btn primary', onclick: () => { window.open(rel.html_url || RELEASES, '_blank', 'noopener'); } }, desktop ? 'Download' : 'Open release')));
     document.body.appendChild(note);
+    // the desktop app can fetch (and on Windows install) the update itself
+    const U = desktop && window.candelaDesktop.update && window.candelaDesktop.update.mode ? window.candelaDesktop.update : null;
+    if (!U) return;
+    updateNote = { latest, mine, rel };
+    const hint = note.querySelector('p.muted'), btns = note.querySelector('.update-btns');
+    hint.textContent = U.mode === 'install' ? 'Baizak Charts downloads it, then restarts on the new version. Your charts and alerts are kept.'
+      : 'Baizak Charts downloads the new version and opens it; then drag it into Applications. Your charts and alerts are kept.';
+    btns.lastElementChild.replaceWith(h('button', { class: 'btn primary', onclick: () => U.start(latest) }, U.mode === 'install' ? 'Update now' : 'Download update'));
+    U.state().then(renderUpdateState);
   }
+  // progress of a download started from the notice (the notice comes back if it was closed meanwhile)
+  let updateNote = null;
+  function renderUpdateState(u) {
+    const U = window.candelaDesktop && window.candelaDesktop.update;
+    if (!U || !u || !updateNote) return;
+    let note = document.querySelector('.update-note');
+    if (!note) { if (u.state !== 'ready') return; showUpdateNotice(updateNote.latest, updateNote.mine, updateNote.rel, true); note = document.querySelector('.update-note'); if (!note) return; }
+    const hint = note.querySelector('p.muted'), btns = note.querySelector('.update-btns');
+    let bar = note.querySelector('.update-progress');
+    if (u.state === 'downloading' || u.state === 'checking') {
+      if (!bar) { bar = h('div', { class: 'update-progress' }, h('i', {})); hint.after(bar); }
+      bar.firstChild.style.width = (u.percent || 0) + '%';
+      hint.textContent = u.state === 'checking' ? 'Getting the update…' : `Downloading ${u.version || ''}… ${u.percent || 0}%`;
+      btns.lastElementChild.disabled = true;
+    } else if (u.state === 'ready') {
+      if (bar) bar.remove();
+      hint.textContent = u.file ? 'The new version opened in Finder: drag Baizak Charts into Applications and choose Replace, then quit (⌘Q) and open it again.'
+        : `${u.version} is downloaded. Restart to finish: it takes a few seconds, and your charts and alerts are kept.`;
+      btns.lastElementChild.replaceWith(h('button', { class: 'btn primary', onclick: () => U.install() }, u.file ? 'Show it again' : 'Restart and update'));
+    } else if (u.state === 'error' || u.state === 'none') {
+      if (bar) bar.remove();
+      hint.textContent = u.state === 'none' ? 'You already have the latest version.' : u.message || 'The update failed.';
+      btns.lastElementChild.replaceWith(h('button', { class: 'btn primary', onclick: () => window.open(updateNote.rel.html_url || RELEASES, '_blank', 'noopener') }, 'Download from GitHub'));
+    }
+  }
+  if (window.candelaDesktop && window.candelaDesktop.update && window.candelaDesktop.update.onChange) window.candelaDesktop.update.onChange(renderUpdateState);
 
   // ---- alert server (server.js): runs alerts with the browser closed
   // When the app is opened from the Baizak Charts server, alerts on live symbols are handed to it and this

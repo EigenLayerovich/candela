@@ -1,4 +1,9 @@
-## New in 1.33.1
+## New in 1.34.0
+
+- **Update from inside the app** (Windows): the update notice now has **Update now**: Baizak Charts downloads the new version, then **Restart and update** installs it and opens it again. This first time, install 1.34.0 by hand; from then on updates come through the app.
+- **Mac**: **Download update** fetches the new .dmg and opens it, ready to drag into Applications.
+
+## In 1.33.1
 
 - **Arrange your watchlist**: drag symbols up and down (on phones and tablets by the grip at the left of each row), or right-click a symbol → Move to top / Move to bottom.
 

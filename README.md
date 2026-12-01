@@ -776,9 +776,18 @@ new value. *Line* joins over missing values; the *with breaks* types leave a gap
 
 ## Updates
 
-The Windows app (and the page served by `node server.js`) checks GitHub for a newer release when it
-starts and every 6 hours, and shows a small notice with what's new and a **Download** button. Install the
-new version over the old one (quit Baizak Charts from the tray first); your charts and alerts are kept.
+The desktop apps (and the page served by `node server.js`) check GitHub for a newer release when they
+start and every 6 hours, and show a small notice with what's new:
+
+- **Windows (installed)**: click **Update now**. The app downloads the new version (with a progress bar)
+  and checks it; then click **Restart and update** (or the tray icon → *Restart and update*). It installs
+  quietly and opens again in a few seconds; your charts and alerts are kept. A log is kept in
+  `%APPDATA%\Candela\update.log`.
+- **Mac**: click **Download update**. The app downloads the new `.dmg` and opens it: drag Baizak Charts
+  into *Applications* and choose *Replace*, then quit (⌘Q) and open it again. (Installing by itself
+  needs an app signed with a paid Apple Developer ID.)
+- **The portable Windows app** and `node server.js`: the notice links to the download.
+
 *Skip this version* hides the notice until the next release.
 
 ## Controls

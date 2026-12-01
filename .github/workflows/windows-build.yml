@@ -140,12 +140,16 @@ jobs:
           sleep 3
           hdiutil detach /tmp/bzk -force || true
 
-      - name: Keep the Mac file for publishing
-        uses: actions/upload-artifact@v4
-        with:
-          name: mac
-          path: dist/Baizak-Charts-*-mac.dmg
-          if-no-files-found: error
+      # GitHub's Mac machines are sometimes scarce: the Mac file joins the release on its own, so the
+      # Windows files don't wait for it
+      - name: Add the Mac file to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          tag="v$v"
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --title "Baizak Charts $v" --notes-file desktop/RELEASE_NOTES.md --target "$GITHUB_SHA" || true
+          gh release upload "$tag" "dist/Baizak-Charts-$v-mac.dmg" --clobber
 
   ios:
     # the iPhone app isn't published (it is installed from Xcode); this checks that it builds and starts
@@ -182,14 +186,15 @@ jobs:
           path: ios-portrait.png
 
   publish:
-    needs: [build, mac]
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
         with:
-          path: out
+          name: windows
+          path: out/windows
 
       - name: Publish on the Releases page
         env:
@@ -197,8 +202,6 @@ jobs:
         run: |
           v=$(node -p "require('./package.json').version")
           tag="v$v"
-          if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --title "Baizak Charts $v" --notes-file desktop/RELEASE_NOTES.md --target "$GITHUB_SHA"
-          fi
-          gh release upload "$tag" out/windows/* out/mac/* --clobber
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --title "Baizak Charts $v" --notes-file desktop/RELEASE_NOTES.md --target "$GITHUB_SHA" || true
+          gh release upload "$tag" out/windows/* --clobber
           echo "Published: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"

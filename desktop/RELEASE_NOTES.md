@@ -1,4 +1,8 @@
-## New in 1.32.0
+## New in 1.32.1
+
+- Fixes the blank icon of a taskbar pin (or desktop / Start menu shortcut) left over from before the rename: Baizak Charts now points old shortcuts at itself when it starts.
+
+## In 1.32.0
 
 - **Web version**: https://eigenlayerovich.github.io/candela/ opens Baizak Charts in any browser, on a computer or a phone, and can be installed on the home screen (iPhone: Share → Add to Home Screen) to open full screen like an app.
 

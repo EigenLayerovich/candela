@@ -51,6 +51,36 @@ function ensureStartMenuShortcut() {
   } catch (e) { /* notifications may not show, everything else works */ }
 }
 
+// Shortcuts from before the rename (a taskbar pin, the desktop, the Start menu) point at Candela.exe,
+// which the update removed, so Windows shows them with a blank icon. Point pins at this program;
+// remove other leftover shortcuts that a new one already replaces.
+function repairOldShortcuts() {
+  if (process.platform !== 'win32') return;
+  const target = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  const appData = app.getPath('appData');
+  const startMenu = path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  const places = [
+    { dir: path.join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar'), keep: true },
+    { dir: path.join(appData, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'StartMenu'), keep: true },
+    { dir: startMenu, keep: false, replacedBy: path.join(startMenu, 'Baizak Charts.lnk') },
+    { dir: app.getPath('desktop'), keep: false, replacedBy: path.join(app.getPath('desktop'), 'Baizak Charts.lnk') },
+  ];
+  for (const { dir, keep, replacedBy } of places) {
+    let names = [];
+    try { names = fs.readdirSync(dir).filter((n) => /\.lnk$/i.test(n)); } catch (e) { continue; }
+    for (const n of names) {
+      const lnk = path.join(dir, n);
+      try {
+        const cur = shell.readShortcutLink(lnk);
+        const ours = cur.appUserModelId === APP_ID || /[\\/]Candela\.exe$/i.test(cur.target || '');
+        if (!ours || !cur.target || fs.existsSync(cur.target)) continue; // not ours, or still fine
+        if (!keep && replacedBy && fs.existsSync(replacedBy) && lnk !== replacedBy) { fs.unlinkSync(lnk); continue; }
+        shell.writeShortcutLink(lnk, 'update', { target, icon: target, iconIndex: 0, appUserModelId: APP_ID, description: 'Baizak Charts: charts and alerts' });
+      } catch (e) { /* leave it */ }
+    }
+  }
+}
+
 // "Start with Windows" from before the rename points at the old program file: point it here
 function moveLoginItem() {
   if (process.platform !== 'win32') return;
@@ -65,6 +95,7 @@ function moveLoginItem() {
 async function boot() {
   loadPrefs();
   ensureStartMenuShortcut();
+  repairOldShortcuts();
   moveLoginItem();
   // Windows: no menu bar. Mac: the usual app menu, which also gives ⌘C, ⌘V, ⌘Q, ⌘R and full screen
   Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([

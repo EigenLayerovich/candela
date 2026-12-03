@@ -1,4 +1,9 @@
-## New in 1.35.0
+## New in 1.35.1
+
+- **TOTAL and BTC.D in the watchlist**: added at the top (once; remove them like any symbol if you don't want them).
+- **Exchanges button** in the top bar shows or hides the "across exchanges" panel.
+
+## In 1.35.0
 
 - **Crypto market cap and dominance**: TOTAL, TOTAL2, TOTAL3, OTHERS, TOTALE50, TOTALE100, and BTC.D, ETH.D, USDT.D, OTHERS.D and any top-125 coin's market cap or dominance, calculated like TradingView's CRYPTOCAP symbols. Symbol search → Market cap. Every timeframe, with indicators, the watchlist and alerts.
 

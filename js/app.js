@@ -117,7 +117,7 @@
     savedLayouts: [], // named layouts
     indTemplates: [], // named indicator sets
     objTree: false, // object tree panel open
-    watchlist: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT', 'LTCUSDT'],
+    watchlist: ['CAP:TOTAL', 'CAP:BTC.D', 'BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT', 'LTCUSDT'],
   };
   function loadState() {
     let s = null;
@@ -142,6 +142,12 @@
   if (!Array.isArray(state.watchlists) || !state.watchlists.length) { state.watchlists = [{ name: 'Watchlist', list: state.watchlist }]; state.wlIndex = 0; }
   state.wlIndex = Math.min(state.wlIndex || 0, state.watchlists.length - 1);
   state.watchlist = state.watchlists[state.wlIndex].list;
+  // the crypto market cap and Bitcoin dominance at the top of the watchlist (once: removing them is kept)
+  if (!state.capWatchAdded) {
+    state.capWatchAdded = true;
+    state.watchlist.unshift(...['CAP:TOTAL', 'CAP:BTC.D'].filter((x) => !state.watchlist.includes(x)));
+  }
+  if (PREVIEW) state.watchlist = state.watchlist.filter((x) => !/^CAP:/.test(x)); // (the preview has no live data)
   state.wl = { tab: 'all', sort: null, ...state.wl };
   if (!Array.isArray(state.customTfs)) state.customTfs = [];
   state.customTfs = state.customTfs.filter((tf) => MD.ensureTf(tf));
@@ -3723,7 +3729,9 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   function updateAcross() {
     const sec = $('#acrossSec');
     const bq = active && !PREVIEW ? MD.baseQuote(active.symbol) : null;
-    sec.classList.toggle('hidden', !bq);
+    $('#acrossBtn').hidden = !bq;
+    $('#acrossBtn').classList.toggle('active', !!bq && !state.acrossHidden && state.sideOpen);
+    sec.classList.toggle('hidden', !bq || !!state.acrossHidden);
     sec.classList.toggle('folded', !state.showAcross);
     $('#acrossToggle').setAttribute('aria-expanded', String(!!state.showAcross));
     if (!bq) { clearTimeout(acrossTimer); acrossGen++; acrossKey = null; return; }
@@ -3744,7 +3752,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   async function refreshAcross(gen) {
     clearTimeout(acrossTimer);
     if (gen !== acrossGen) return;
-    if (state.showAcross && state.sideOpen && !document.hidden) {
+    if (state.showAcross && !state.acrossHidden && state.sideOpen && !document.hidden) {
       await Promise.all(acrossRows.filter((r) => r.id).map(async (r) => {
         try { const t = await MD.ticker(r.id); r.c = t.c; r.o = t.o; r.err = null; } catch (e) { r.err = e.message; }
       }));
@@ -5850,6 +5858,13 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   $('#wlAdd').addEventListener('click', addToWatchlist);
   $('#wlTitle').addEventListener('click', (e) => { e.stopPropagation(); showWatchlistMenu(e.currentTarget); });
   $('#acrossToggle').addEventListener('click', () => { state.showAcross = !state.showAcross; save(); updateAcross(); refreshAcross(acrossGen); });
+  // the top bar's "Exchanges" button shows or hides the panel (and opens the side panel if it's closed)
+  $('#acrossBtn').addEventListener('click', () => {
+    if (!state.sideOpen) { state.sideOpen = true; state.acrossHidden = false; updateHeader(); }
+    else state.acrossHidden = !state.acrossHidden;
+    if (!state.acrossHidden) state.showAcross = true;
+    save(); updateAcross(); refreshAcross(acrossGen);
+  });
   $('#flowToggle').addEventListener('click', () => { state.flow.open = false; save(); updateFlow(); });
   $('#marketBtn').addEventListener('click', () => openMarket());
   $('#bookBtn').addEventListener('click', () => { state.flow.open = !state.flow.open; save(); updateFlow(); });

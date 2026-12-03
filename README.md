@@ -217,6 +217,7 @@ KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex** spot markets: public
 - **Across exchanges** (side panel, under the watchlist): the chart's coin on every exchange, with the
   last price, 24h change and the difference from the chart you're looking at, refreshed every 15
   seconds. Click a row to open that market. Handy for spotting premiums and gaps between exchanges.
+  The **Exchanges** button in the top bar shows or hides it.
 - **Every timeframe works everywhere.** Where an exchange lacks one (Coinbase has no 4H, Kraken no 2H,
   Gate.io no 2H or weekly; HTX's daily candles start at 16:00 UTC, so its days and weeks are built too), Baizak Charts builds it from smaller candles. Weeks start on Monday on every exchange.
 - **Live updates**: WebSocket on Bybit, OKX, Bitget, Gate.io, HTX, Kraken and Bitfinex; Coinbase builds the current candle from live trades;
@@ -567,6 +568,8 @@ They're under the **Market cap** chip in the symbol search, or type `TOTAL`, `OT
 | TOTALE50 / TOTALE100 | coins ranked 51–125 / 101–125 |
 | BTC.D, ETH.D, USDT.D, USDC.D, OTHERS.D, TOTAL2.D, TOTAL3.D | dominance: that part ÷ TOTAL × 100 |
 | SOL, SOL.D (any of the 125) | one coin's market cap, or its dominance |
+
+TOTAL and BTC.D are at the top of the watchlist to start with (remove them like any symbol).
 
 How it's built: a coin's market cap is its price × circulating supply. The 125 coins and their supply
 come from CoinGecko (CoinPaprika if CoinGecko can't be reached): the biggest coins that trade on an

@@ -107,6 +107,7 @@
   function fmtCompact(v) {
     if (!isFinite(v)) return '—';
     const a = Math.abs(v);
+    if (a >= 1e12) return (v / 1e12).toFixed(3) + 'T';
     if (a >= 1e9) return (v / 1e9).toFixed(2) + 'B';
     if (a >= 1e6) return (v / 1e6).toFixed(2) + 'M';
     if (a >= 1e4) return (v / 1e3).toFixed(2) + 'K';
@@ -965,7 +966,7 @@
       }
     }
 
-    fmtPrice(v) { return isFinite(v) ? v.toFixed(this.decimals) : '—'; }
+    fmtPrice(v) { return !isFinite(v) ? '—' : this.compact ? fmtCompact(v) : v.toFixed(this.decimals); } // compact: market caps (3.215T)
     _fmtMain(v) { return this._base ? this._fmtPct(v) : this.fmtPrice(v); }
 
     _fmtPlot(ind, pl, v) {
@@ -1856,7 +1857,7 @@
     _fmtAxis(p, v, step, tick) {
       if (p === this.main && this._base) return this._fmtPct(v, tick ? clamp(-Math.floor(Math.log10(step || 1)), 0, 4) : 2);
       if (p === this.main) {
-        if (!tick) return this.fmtPrice(v);
+        if (!tick || this.compact) return this.fmtPrice(v);
         return v.toFixed(Math.min(this.decimals, clamp(-Math.floor(Math.log10(step || 1)), 0, 8)));
       }
       const volOnly = this.indicators.filter((i) => i.pane === p).some((i) => i.def.plots.some((pl) => pl.format === 'volume'));

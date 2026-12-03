@@ -553,6 +553,33 @@ the top 20 levels instead.
   - *Market matrix*: the busiest 24 to 100 markets as tiles sized by 24h volume and colored by 1h change,
     24h change, open interest change or funding. Click a tile to open it.
 
+## Crypto market cap and dominance (TOTAL, TOTAL2, BTC.D…)
+
+Baizak Charts calculates crypto market-cap indices the way TradingView builds its `CRYPTOCAP` symbols.
+They're under the **Market cap** chip in the symbol search, or type `TOTAL`, `OTHERS`, `BTC.D`,
+`dominance`:
+
+| Symbol | What it is |
+|---|---|
+| TOTAL | the combined market cap of the top 125 coins |
+| TOTAL2 / TOTAL3 | without BTC / without BTC and ETH |
+| OTHERS | without the top 10 |
+| TOTALE50 / TOTALE100 | coins ranked 51–125 / 101–125 |
+| BTC.D, ETH.D, USDT.D, USDC.D, OTHERS.D, TOTAL2.D, TOTAL3.D | dominance: that part ÷ TOTAL × 100 |
+| SOL, SOL.D (any of the 125) | one coin's market cap, or its dominance |
+
+How it's built: a coin's market cap is its price × circulating supply. The 125 coins and their supply
+come from CoinGecko (CoinPaprika if CoinGecko can't be reached): the biggest coins that trade on an
+exchange Baizak Charts supports (funds, tokenized securities and stocks aren't coins and are left out).
+Prices come from those exchanges' candles, Binance first, so every timeframe works, with indicators,
+drawings, the watchlist and alerts (also on the alert server). Live values update every 20 seconds.
+
+Differences from TradingView's numbers: history uses today's circulating supply (close for most coins,
+since supply changes slowly), except the big stablecoins, whose market-cap history comes from CoinGecko
+because their supply changes a lot; and today's 125 coins are used for the whole history, while
+TradingView adds and drops coins as they enter or leave its top 125. The first chart takes a little
+while (it adds up 125 coins); the coin list is then remembered.
+
 ## Heatmaps, footprint and TPO
 
 - **Liquidation Heatmap (estimated)** (indicator, Derivatives): where leveraged positions would be

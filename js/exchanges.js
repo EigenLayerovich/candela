@@ -1053,6 +1053,7 @@
   }
   function ticker(sym) {
     if (/^IB:/.test(sym || '') && MD.ibQuote) return MD.ibQuote(sym);
+    if (/^CAP:/.test(sym || '') && MD.capQuote) return MD.capQuote(sym); // crypto market cap indices (cryptocap.js)
     const s = parse(sym);
     return s ? s.ex.ticker(s.b, s.q) : binanceTicker(sym);
   }
@@ -1073,6 +1074,7 @@
       return METALS[b] ? 'metal' : COMMODITIES[b] ? 'commodity' : 'forex';
     }
     if (MD.isBStock && MD.isBStock(sym)) return 'stock';
+    if (/^CAP:/.test(sym || '')) return 'crypto';
     const ib = /^IB:([A-Z]+):([A-Z0-9.]+):\d+$/.exec(sym || '');
     if (ib) return ibClass(ib[1], ib[2]);
     const bq = splitBinance(sym || '');

@@ -22,11 +22,13 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // display name: AAPL, EUR/USD, BTCUSDT, NVDAB (a Binance bStock)
   const isIB = (sym) => !!(MD.isIB && MD.isIB(sym)); // Interactive Brokers, through IB Gateway and the Baizak Charts server
+  const isCap = (sym) => /^CAP:/.test(sym || ''); // crypto market cap indices: TOTAL, BTC.D… (cryptocap.js)
   const ibName = (sym) => { const c = MD.ibParse(sym); return c.secType === 'CASH' ? c.label.replace('.', '/') : c.label; };
-  const bare = (sym) => (isIB(sym) ? ibName(sym) : MD.exDisplay(sym) || (MD.isBStock(sym) ? sym.replace(/USDT$/, '') : sym.replace(/^(CSV|TD):/, '').replace(/@.*$/, '')));
+  const bare = (sym) => (isCap(sym) ? sym.slice(4) : isIB(sym) ? ibName(sym) : MD.exDisplay(sym) || (MD.isBStock(sym) ? sym.replace(/USDT$/, '') : sym.replace(/^(CSV|TD):/, '').replace(/@.*$/, '')));
   const isStock = (sym) => sym.startsWith('TD:');
   const IB_EX = { id: 'IB', name: 'IBKR', short: 'IBKR', tag: 'IB', futures: false };
-  const exOf = (sym) => (isIB(sym) ? IB_EX : MD.exchangeOf(sym)); // Bybit, KuCoin, Kraken, Coinbase, IBKR… (null for Binance and the rest)
+  const CAP_EX = { id: 'CAP', name: 'Crypto market cap', short: 'Market cap', tag: 'CAP', futures: false };
+  const exOf = (sym) => (isIB(sym) ? IB_EX : isCap(sym) ? CAP_EX : MD.exchangeOf(sym)); // Bybit, KuCoin, Kraken, Coinbase, IBKR… (null for Binance and the rest)
   // bare name plus the exchange, for lists that mix exchanges: "BTC/USD · Kraken"
   const symLabel = (sym) => (exOf(sym) ? `${bare(sym)} · ${exOf(sym).name}` : bare(sym));
   // "$5.75B", "$812.4M"
@@ -611,6 +613,7 @@
       const meta = isStock(sym) && MD.stockMeta(sym);
       const src = isDemo(sym) ? ' · SIMULATED' : this.mode === 'demo' ? ' · DEMO DATA' : sym.startsWith('CSV:') ? ' · CSV'
         : isStock(sym) ? ' · ' + (MD.isForex(sym) ? 'FOREX' : (meta && meta.exchange) || 'STOCKS') : MD.isBStock(sym) ? ' · BINANCE bSTOCK'
+        : isCap(sym) ? (/\.D$/.test(sym) ? ' · DOMINANCE, %' : ' · CRYPTO MARKET CAP')
         : isIB(sym) ? ' · IBKR ' + MD.ibParse(sym).secType.replace('STK', 'STOCK').replace('CASH', 'FOREX').replace('FUT', 'FUTURE').replace('IND', 'INDEX').replace('CMDTY', 'COMMODITY')
         : exOf(sym) ? ' · ' + exOf(sym).name.toUpperCase() : ' · BINANCE';
       return bare(sym) + tfLabel + src;
@@ -641,7 +644,7 @@
       save();
       if (this === active) updateHeader();
       this.setStatus('loading');
-      c.message = `Loading ${bare(sym)}…`;
+      c.message = isCap(sym) ? `Loading ${bare(sym)}: adding up the top 125 coins…` : `Loading ${bare(sym)}…`;
       c.setData([], MD.TF[tf] || 3600e3);
       this.noMore = false;
       c.select(null);
@@ -666,7 +669,7 @@
         } catch (e) {
           if (gen !== this.gen) return;
           c.title = this.title();
-          c.message = ex === IB_EX ? `${bare(sym)}: ${e.message}` : e.fatal ? e.message : `${bare(sym)}: could not reach ${ex.name}. Check your connection.`;
+          c.message = ex === IB_EX || ex === CAP_EX ? `${bare(sym)}: ${e.message}` : e.fatal ? e.message : `${bare(sym)}: could not reach ${ex.name}. Check your connection.`;
           this.setStatus('error');
           c.setData([], MD.TF[tf]);
           c.invalidate();
@@ -707,7 +710,8 @@
       c.title = this.title();
       c.watermark = `${bare(sym)}, ${sym.startsWith('CSV:') ? 'CSV' : tfName(tf)}`;
       c.countdown = !isStock(sym) && !isIB(sym) && !/M$/.test(tf); // stock bars don't close on the clock (sessions, closed markets)
-      c.setData(bars, interval, { resetView: true });
+      c.compact = isCap(sym) && !/\.D$/.test(sym); // trillions as 3.215T
+      c.setData(bars, interval, { resetView: true, decimals: isCap(sym) && /\.D$/.test(sym) ? 2 : undefined });
       this.syncExt();
       refreshTradeLines();
       if (this === active) updateHeader();
@@ -1913,7 +1917,7 @@
     // where to search: everything, one crypto exchange (crypto only), or a kind of market on every source
     const CATS = { STOCKS: 'stock', FOREX: 'forex', METALS: 'metal', COMMOD: 'commodity' };
     const ibServed = !PREVIEW && MD.ibkr && MD.ibkr.served();
-    const SOURCES = [['ALL', 'All'], ['STOCKS', 'Stocks'], ['FOREX', 'Forex'], ['METALS', 'Metals'], ['COMMOD', 'Commodities'], ...(ibServed ? [['IB', 'Interactive Brokers']] : []), ['BINANCE', 'Binance'], ...Object.values(MD.EXCHANGES).map((ex) => [ex.id, ex.name])];
+    const SOURCES = [['ALL', 'All'], ['STOCKS', 'Stocks'], ['FOREX', 'Forex'], ['METALS', 'Metals'], ['COMMOD', 'Commodities'], ...(ibServed ? [['IB', 'Interactive Brokers']] : []), ['CAP', 'Market cap'], ['BINANCE', 'Binance'], ...Object.values(MD.EXCHANGES).map((ex) => [ex.id, ex.name])];
     let src = SOURCES.some(([k]) => k === state.searchSrc) && !PREVIEW ? state.searchSrc : 'ALL';
     const chips = h('div', { class: 'src-chips', role: 'tablist' }, SOURCES.map(([k, label]) => h('button', {
       class: 'chip' + (k === src ? ' on' : ''), 'data-src': k, role: 'tab', disabled: PREVIEW && k !== 'ALL' ? '' : null,
@@ -2034,8 +2038,12 @@
         else if (src === ex.id) exGroups.push([gname, [], exProblems[ex.id] === 'loading' || !l ? (exProblems[ex.id] && exProblems[ex.id] !== 'loading' ? exProblems[ex.id] : `Loading ${ex.name} symbols…`) : `Nothing found on ${ex.name} for "${raw}".`]);
       }
       const binGroup = ['Crypto · Binance', cryptoRows];
+      // crypto market cap and dominance (like TradingView's CRYPTOCAP: TOTAL, TOTAL2, OTHERS, BTC.D…)
+      const capRows = capHits.filter((r) => !exclude(r.id)).map((r) => ({ id: r.id, kind: 'cap', r }));
+      const capGroup = ['Crypto market cap & dominance · top 125 coins', capRows, capRows.length ? null : 'Loading…'];
       let groups;
       if (src === 'BINANCE') groups = [binGroup]; // (bStocks are under Stocks)
+      else if (src === 'CAP') groups = [capGroup];
       else if (src === 'IB') {
         const note = !ibk.enabled ? 'ibsetup' : !raw ? 'Type a ticker or a company name: AAPL, Tesla, ES (futures), EUR (forex), XAUUSD…'
           : ibQ !== raw ? 'Searching Interactive Brokers…' : ibErr || (ibRowsAll.length ? null : `Nothing found on Interactive Brokers for "${raw}".`);
@@ -2051,6 +2059,8 @@
         const exact = more.filter((g) => g[1].some((r) => r.p && (r.p.base.replace(/^[A-Z]+\./, '') === q || r.p.alt === q || (r.p.label || '').toUpperCase() === raw.toUpperCase())));
         const rest = more.filter((g) => !exact.includes(g));
         groups = exact.length ? [...exact, binGroup, ...exGroups, ...stockGroups, ...rest] : stocksFirst ? [...stockGroups, binGroup, ...exGroups, ...rest] : [binGroup, ...exGroups, ...stockGroups, ...rest];
+        // TOTAL, OTHERS, BTC.D, "dominance", "market cap": the indices first
+        if (q && capRows.length && (/^(TOTAL|OTHERS)/.test(q) || /\.D$/i.test(raw) || /DOMIN|MARKETCAP|CRYPTOCAP/.test(q))) groups.unshift(capGroup);
         groups = groups.map((g) => [g[0], g[1], src === 'ALL' ? null : g[2]]);
       }
       items = [];
@@ -2070,6 +2080,7 @@
             const kind = { stock: 'Stock', forex: 'Forex', metal: 'Metal', commodity: 'Commodity' }[row.p.cls];
             detail = `${row.p.label ? row.p.label + ' · ' : ''}${row.ex.futures ? `${kind} perpetual` : row.p.cls === 'stock' ? 'Tokenized stock' : `${kind} token`} · ${row.ex.name.replace(/ Futures$/, '')}`;
           } else if (row.kind === 'ex') detail = row.ex.futures ? `Perpetual future · ${row.ex.name}` : `Crypto · ${row.ex.name}`;
+          else if (row.kind === 'cap') detail = row.r.desc + ' · calculated like TradingView\'s CRYPTOCAP';
           else if (row.kind === 'ib') {
             const r = row.r, KIND = { STK: 'Stock', IND: 'Index', CASH: 'Forex', CMDTY: 'Commodity', FUT: 'Future', CRYPTO: 'Crypto' };
             detail = [r.name, KIND[r.secType] || r.secType, r.exchange, r.currency].filter(Boolean).join(' · ');
@@ -2082,7 +2093,7 @@
             if (!r.us) detail += ' · may need a paid plan';
           }
           list.appendChild(h('div', { class: 'list-row' + (i === sel ? ' sel' : ''), onclick: () => pick(row.id) },
-            h('b', {}, bare(row.id), row.kind === 'ex' ? h('i', { class: 'ex-tag' }, row.ex.tag) : row.kind === 'ib' ? h('i', { class: 'ex-tag ib' }, 'IB') : null), h('span', { class: 'muted' }, detail,
+            h('b', {}, bare(row.id), row.kind === 'ex' ? h('i', { class: 'ex-tag' }, row.ex.tag) : row.kind === 'ib' ? h('i', { class: 'ex-tag ib' }, 'IB') : row.kind === 'cap' ? h('i', { class: 'ex-tag' }, 'CAP') : null), h('span', { class: 'muted' }, detail,
               row.kind === 'stock' && !state.stocks.key ? h('i', { class: 'needs-key' }, 'needs free key') : null)));
         }
       }
@@ -2105,6 +2116,15 @@
         } catch (e) { if (input.value.trim() === raw) { stockHits = []; stockQ = raw; render(); } }
       }, 250);
     };
+    // the market cap indices that match what's typed
+    let capHits = [], capQ = null;
+    const queueCapSearch = () => {
+      if (PREVIEW || !MD.capSearch) return;
+      const raw = input.value.trim();
+      if (capQ === raw) return;
+      capQ = raw;
+      MD.capSearch(raw).then((r) => { if (input.value.trim() === raw) { capHits = r; render(); } }, () => {});
+    };
     const queueIbSearch = () => {
       clearTimeout(ibTimer);
       const raw = input.value.trim();
@@ -2117,7 +2137,8 @@
         if (input.value.trim() === raw) { ibHits = r; ibErr = err; ibQ = raw; render(); }
       }, 350); // IBKR allows about one search a second
     };
-    input.addEventListener('input', () => { sel = 0; render(); queueStockSearch(); queueIbSearch(); });
+    input.addEventListener('input', () => { sel = 0; render(); queueStockSearch(); queueIbSearch(); queueCapSearch(); });
+    queueCapSearch();
     // is Interactive Brokers turned on in the server? (asked each time the search opens)
     if (ibServed) MD.ibkr.status().then((st) => { Object.assign(ibk, st); render(); queueIbSearch(); }, () => {});
     loadEx();
@@ -3142,7 +3163,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
         h('span', { class: 'wl-grip', title: 'Drag to move', 'aria-hidden': 'true' }),
         h('span', { class: 'wl-sym', title: isIB(sym) ? `${bare(sym)} on Interactive Brokers` : isStock(sym) ? `${bare(sym)} (${MD.isForex(sym) ? 'forex' : 'stock'}, Twelve Data)` : MD.isBStock(sym) ? `${bare(sym)}: Binance bStock tracking ${MD.bStockTicker(sym)}` : exOf(sym) ? `${bare(sym)} on ${exOf(sym).name}` : `${sym} on Binance` },
           bare(sym), exOf(sym) ? h('i', { class: 'ex-tag' + (isIB(sym) ? ' ib' : '') }, exOf(sym).tag) : null),
-        h('span', { class: 'wl-last' }, q ? q.c.toFixed(decimalsFor(q.c)) : '—'),
+        h('span', { class: 'wl-last' }, q ? fmtLast(sym, q.c) : '—'),
         h('span', { class: 'wl-chg' }, q ? fmtChg(q) : ''),
         h('span', { class: 'wl-vol' }, q && q.vq > 0 ? fmtVol(q.vq) : ''),
         h('button', { class: 'wl-x', title: 'Remove', onclick: (e) => {
@@ -3231,6 +3252,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
     menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
   }
+  // a watchlist price: market caps as 1.906T, dominance with 2 decimals
+  const fmtLast = (sym, v) => (isCap(sym) ? (/\.D$/.test(sym) ? v.toFixed(2) : CC.fmtCompact(v)) : v.toFixed(decimalsFor(v)));
   const fmtChg = (q) => { const p = ((q.c - q.o) / q.o) * 100; return (p >= 0 ? '+' : '') + p.toFixed(2) + '%'; };
   const fmtVol = (v) => (v >= 1e9 ? (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : v.toFixed(0));
 
@@ -3240,7 +3263,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     wlResortSoon();
     const row = document.querySelector(`.wl-row[data-sym="${sym}"]`);
     if (!row) { if (state.wl.tab !== 'all' && state.watchlist.includes(sym)) wlResortSoon(); return; }
-    $('.wl-last', row).textContent = c.toFixed(decimalsFor(c));
+    $('.wl-last', row).textContent = fmtLast(sym, c);
     $('.wl-chg', row).textContent = fmtChg(quotes[sym]);
     if (quotes[sym].vq > 0) $('.wl-vol', row).textContent = fmtVol(quotes[sym].vq);
     row.classList.toggle('is-up', c >= o);

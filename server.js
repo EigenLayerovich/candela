@@ -43,7 +43,7 @@ const events = new EventEmitter(); // 'fired' (event) — the desktop app shows 
 
 // ---------------------------------------------------------------------- shared app code
 globalThis.window = globalThis;
-for (const f of ['indicators.js', 'script.js', 'alerts-core.js', 'data.js', 'exchanges.js']) require(path.join(ROOT, 'js', f));
+for (const f of ['indicators.js', 'script.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js']) require(path.join(ROOT, 'js', f));
 const IND = globalThis.Indicators, CS = globalThis.CandelaScript, AL = globalThis.CandelaAlerts, MD = globalThis.MarketData;
 // Interactive Brokers through IB Gateway on this computer (off until turned on in the app)
 const IBK = require(path.join(ROOT, 'ibkr.js'));
@@ -290,7 +290,7 @@ async function knownSymbols() {
   return symbolSet;
 }
 async function pollPrices() {
-  const list = db.alerts.filter((a) => AL.isTick(a) && a.active && AL.serverEligible(a) && !MD.isStock(a.symbol) && !MD.exchangeOf(a.symbol) && !IBK.isIB(a.symbol));
+  const list = db.alerts.filter((a) => AL.isTick(a) && a.active && AL.serverEligible(a) && !MD.isStock(a.symbol) && !MD.exchangeOf(a.symbol) && !IBK.isIB(a.symbol) && !MD.isCap(a.symbol));
   const syms = [...new Set(list.map((a) => a.symbol))];
   if (!syms.length) return;
   let rows;
@@ -315,7 +315,7 @@ async function pollExchangePrices() {
   if (exPolling) return;
   exPolling = true;
   try {
-    const list = db.alerts.filter((a) => AL.isTick(a) && a.active && (MD.exchangeOf(a.symbol) || (IBK.isIB(a.symbol) && IBK.enabled())));
+    const list = db.alerts.filter((a) => AL.isTick(a) && a.active && (MD.exchangeOf(a.symbol) || MD.isCap(a.symbol) || (IBK.isIB(a.symbol) && IBK.enabled())));
     await Promise.all([...new Set(list.map((a) => a.symbol))].map(async (sym) => {
       let cur;
       try { cur = (await MD.ticker(sym)).c; } catch (e) { return; }
@@ -396,6 +396,8 @@ async function makeAlert(b) {
     if (!STOCK_RE.test(b.symbol)) throw new BadRequest('Unknown symbol');
     if (!db.settings.twelveData.key) throw new BadRequest('The server has no Twelve Data key for stocks yet (open the app from the server to share it)');
     if (b.kind === 'marker' && !MD.supportsTf(b.symbol, b.tf)) throw new BadRequest('That timeframe is not available for stocks');
+  } else if (MD.isCap(b.symbol || '')) {
+    // crypto market cap and dominance indices (cryptocap.js)
   } else if (IBK.isIB(b.symbol || '')) {
     if (!IBK.status().enabled) throw new BadRequest('Interactive Brokers is not turned on in the alert server');
     if (b.kind === 'marker' || b.kind === 'cond') { if (!IBK.TFS.includes(b.tf) && !MD.supportsTf(b.symbol, b.tf)) throw new BadRequest('That timeframe is not available from IBKR'); }

@@ -1,4 +1,8 @@
-## New in 1.34.0
+## New in 1.35.0
+
+- **Crypto market cap and dominance**: TOTAL, TOTAL2, TOTAL3, OTHERS, TOTALE50, TOTALE100, and BTC.D, ETH.D, USDT.D, OTHERS.D and any top-125 coin's market cap or dominance, calculated like TradingView's CRYPTOCAP symbols. Symbol search → Market cap. Every timeframe, with indicators, the watchlist and alerts.
+
+## In 1.34.0
 
 - **Update from inside the app** (Windows): the update notice now has **Update now**: Baizak Charts downloads the new version, then **Restart and update** installs it and opens it again. This first time, install 1.34.0 by hand; from then on updates come through the app.
 - **Mac**: **Download update** fetches the new .dmg and opens it, ready to drag into Applications.

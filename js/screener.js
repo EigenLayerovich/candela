@@ -104,16 +104,18 @@
 
   // Hyperliquid open interest samples, kept across sessions: { coin: [[t, oi]…] }
   const OI_KEY = 'candela.hlOiSamples';
+  let memSamples = {};
   function hlSamples(rows) {
-    let S = {};
-    try { S = JSON.parse(localStorage.getItem(OI_KEY) || '{}'); } catch (e) { S = {}; }
+    let S = memSamples;
+    try { if (typeof localStorage !== 'undefined') S = JSON.parse(localStorage.getItem(OI_KEY) || '{}'); } catch (e) { S = memSamples; }
     const now = Date.now();
     for (const r of rows) {
       const l = (S[r.coin] = (S[r.coin] || []).filter((x) => now - x[0] < 26 * H));
       if (!l.length || now - l[l.length - 1][0] >= 5 * 60e3) l.push([now, r.oi]);
     }
     for (const c of Object.keys(S)) if (!rows.some((r) => r.coin === c)) delete S[c];
-    try { localStorage.setItem(OI_KEY, JSON.stringify(S)); } catch (e) { /* full: no samples */ }
+    memSamples = S;
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(OI_KEY, JSON.stringify(S)); } catch (e) { /* full: no samples */ }
     return S;
   }
   // the value nearest to `ago` before now, if there is one within a quarter of that
@@ -244,5 +246,95 @@
     return out;
   }
 
-  root.CandelaScreener = { VENUES, scan, PRESETS, treemap };
+  // ---- screener alerts: "tell me when a coin enters this screen" (shared by the app and the alert server)
+  // rule: { id, name, venue, top, conds: [{ key, op, value }], join: 'all'|'any', every (minutes), cooldown
+  // (minutes per coin), active, channels?, state: { prev: [coins matching last time], last: { coin: time fired } } }
+  const METRICS = [
+    ['chg1h', 'Change 1h', '%'], ['chg4h', 'Change 4h', '%'], ['chg24', 'Change 24h', '%'], ['relvol', 'Relative volume', '×'], ['turnover', 'Volume 24h', '$'],
+    ['oi', 'Open interest', '$'], ['oi1h', 'Open interest 1h', '%'], ['oi24h', 'Open interest 24h', '%'], ['fund8', 'Funding (per 8h)', '%f'], ['signal', 'OI signal', 'signal'],
+    ['rsi', 'RSI 1h', ''], ['buy1h', 'Buys 1h (Binance)', '%p'], ['range24', 'Range 24h', '%p'], ['fromHigh', 'From 24h high', '%'], ['fromLow', 'From 24h low', '%'], ['last', 'Price', ''],
+  ];
+  const SIGNALS = ['Longs opening', 'Shorts opening', 'Shorts covering', 'Longs closing'];
+  const METRIC = Object.fromEntries(METRICS.map((m) => [m[0], m]));
+  const OPS = ['>', '>=', '<', '<=', 'is'];
+  // a starting point for each preset
+  const PRESET_RULES = {
+    'Top gainers (1h)': [['chg1h', '>=', 3]], 'Top losers (1h)': [['chg1h', '<=', -3]], 'Top gainers (24h)': [['chg24', '>=', 10]], 'Top losers (24h)': [['chg24', '<=', -10]],
+    'Volume spikes': [['relvol', '>=', 2]], 'OI surges': [['oi1h', '>=', 2]], 'OI drops': [['oi1h', '<=', -2]], 'Negative funding': [['fund8', '<=', -0.01]], 'High funding': [['fund8', '>=', 0.03]],
+    'Longs opening': [['signal', 'is', 'Longs opening']], 'Shorts opening': [['signal', 'is', 'Shorts opening']], 'Shorts covering': [['signal', 'is', 'Shorts covering']], 'Longs closing': [['signal', 'is', 'Longs closing']],
+    'Stacked buying': [['buy1h', '>=', 58], ['relvol', '>=', 1.3]], 'Stacked selling': [['buy1h', '<=', 42], ['relvol', '>=', 1.3]],
+    'Overbought (RSI 1h ≥ 70)': [['rsi', '>=', 70]], 'Oversold (RSI 1h ≤ 30)': [['rsi', '<=', 30]], 'Near 24h high': [['fromHigh', '>=', -1]], 'Near 24h low': [['fromLow', '<=', 1]],
+    'Most volatile (24h)': [['range24', '>=', 15]],
+  };
+  const condsOf = (preset) => (PRESET_RULES[preset] || [['relvol', '>=', 2]]).map(([key, op, value]) => ({ key, op, value }));
+  function test(c, r) {
+    const v = r[c.key];
+    if (c.op === 'is') return v === c.value;
+    if (v == null || typeof v !== 'number' || !isFinite(v)) return false;
+    const x = +c.value;
+    return c.op === '>' ? v > x : c.op === '>=' ? v >= x : c.op === '<' ? v < x : c.op === '<=' ? v <= x : false;
+  }
+  const matches = (rule, r) => (rule.join === 'any' ? rule.conds.some((c) => test(c, r)) : rule.conds.every((c) => test(c, r)));
+  // the coins that just entered the screen (not matching last time, and not told about within the cooldown).
+  // The first run only notes what matches already.
+  function runRule(rule, rows, now = Date.now()) {
+    const st = rule.state || (rule.state = { prev: [], last: {}, primed: false });
+    const hit = rows.filter((r) => matches(rule, r)), prev = new Set(st.prev), out = [];
+    if (st.primed) for (const r of hit) if (!prev.has(r.coin) && !(now - (st.last[r.coin] || 0) < (rule.cooldown || 60) * 60e3)) { out.push(r); st.last[r.coin] = now; }
+    st.prev = hit.map((r) => r.coin);
+    st.primed = true;
+    for (const c of Object.keys(st.last)) if (now - st.last[c] > 3 * 86400e3) delete st.last[c];
+    rule.matching = hit.length;
+    return out;
+  }
+  function fmtMetric(key, v) {
+    const m = METRIC[key];
+    if (!m || v == null || (typeof v === 'number' && !isFinite(v))) return '–';
+    if (m[2] === 'signal') return v;
+    if (m[2] === '%') return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%';
+    if (m[2] === '%f') return v.toFixed(4) + '%';
+    if (m[2] === '%p') return v.toFixed(1) + '%';
+    if (m[2] === '×') return v.toFixed(2) + '×';
+    if (m[2] === '$') return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v / 1e3) + 'K');
+    return +v.toPrecision(5) + '';
+  }
+  const condText = (c) => `${METRIC[c.key] ? METRIC[c.key][1] : c.key} ${c.op === 'is' ? 'is' : c.op.replace('>=', '≥').replace('<=', '≤')} ${c.op === 'is' ? c.value : fmtMetric(c.key, +c.value)}`;
+  const ruleText = (rule) => rule.conds.map(condText).join(rule.join === 'any' ? ' or ' : ' and ');
+  function alertMessage(rule, hits) {
+    const keys = [...new Set(rule.conds.map((c) => c.key))];
+    const one = (r) => `${r.coin} (${keys.map((k) => `${METRIC[k] ? METRIC[k][1].replace(/ \(.*\)/, '').toLowerCase() : k} ${fmtMetric(k, r[k])}`).join(', ')})`;
+    const list = hits.slice(0, 6).map(one).join('; ') + (hits.length > 6 ? `; and ${hits.length - 6} more` : '');
+    return `🔔 Screener · ${rule.name} on ${VENUES[rule.venue] ? VENUES[rule.venue].name : rule.venue}: ${list}`;
+  }
+  // a rule as sent by the app, checked (the alert server uses it on everything it receives)
+  function cleanRule(b) {
+    const bad = (m) => { throw Object.assign(new Error(m), { badRequest: true }); };
+    if (!b || typeof b !== 'object') bad('Expected a screener alert');
+    const name = String(b.name || '').trim().slice(0, 60) || 'Screener alert';
+    if (!VENUES[b.venue]) bad('Unknown exchange');
+    const top = [50, 100, 200].includes(+b.top) ? +b.top : 100;
+    if (!Array.isArray(b.conds) || !b.conds.length || b.conds.length > 8) bad('Between 1 and 8 conditions');
+    const conds = b.conds.map((c) => {
+      if (!METRIC[c.key] || !OPS.includes(c.op)) bad('Unknown condition');
+      if (METRIC[c.key][2] === 'signal') { if (c.op !== 'is' || !SIGNALS.includes(c.value)) bad('Unknown OI signal'); return { key: c.key, op: 'is', value: c.value }; }
+      if (c.op === 'is' || !isFinite(+c.value)) bad(`Enter a number for ${METRIC[c.key][1]}`);
+      return { key: c.key, op: c.op, value: +c.value };
+    });
+    const every = [5, 15, 30, 60].includes(+b.every) ? +b.every : 15;
+    const cooldown = [60, 240, 720, 1440].includes(+b.cooldown) ? +b.cooldown : 240;
+    const channels = Array.isArray(b.channels) ? b.channels.filter((c) => typeof c === 'string').slice(0, 8) : undefined;
+    return { name, venue: b.venue, top, conds, join: b.join === 'any' ? 'any' : 'all', every, cooldown, active: b.active !== false, ...(channels ? { channels } : {}) };
+  }
+  // scans shared by the rules that run on the same exchange (a minute)
+  const scanCache = new Map();
+  function scanFor(venue, top) {
+    const k = venue + '|' + top, hit = scanCache.get(k);
+    if (hit && Date.now() - hit.at < 60e3) return hit.p;
+    const p = scan(venue, { top }).catch((e) => { scanCache.delete(k); throw e; });
+    scanCache.set(k, { at: Date.now(), p });
+    return p;
+  }
+  const due = (rule, now = Date.now()) => rule.active && now - (rule.lastRun || 0) >= (rule.every || 15) * 60e3 - 5000;
+
+  root.CandelaScreener = { VENUES, scan, PRESETS, treemap, METRICS, METRIC, SIGNALS, OPS, PRESET_RULES, condsOf, matches, runRule, alertMessage, ruleText, condText, fmtMetric, cleanRule, scanFor, due };
 })(typeof window !== 'undefined' ? window : globalThis);

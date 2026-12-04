@@ -106,7 +106,7 @@
     scripts: [], scriptDrafts: {}, // custom indicator scripts and unsaved edits
     stocks: { key: '', perMin: 8, perDay: 800 }, // Twelve Data (stocks, ETFs, forex)
     serverDeletes: [], serverScriptDeletes: [], // changes to send to the alert server when it is back
-    exNotes: {}, searchSrc: 'ALL', showAcross: true,
+    exNotes: {}, searchSrc: 'ALL', showAcross: true, screenAlerts: [],
     customTfs: [], // your own timeframes: "2d", "3h", "2w"…
     toolGroups: {}, // the tool each toolbar group shows (the last one used)
     favTools: [], // starred drawing tools (the heart menu)
@@ -3413,7 +3413,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     topSel.addEventListener('change', () => { delete scr[venueSel.value]; load(); });
     presetSel.addEventListener('change', () => { state.scrPreset = +presetSel.value; save(); sort = null; render(); });
     find.addEventListener('input', render);
-    box.append(h('div', { class: 'mk-bar' }, venueSel, presetSel, topSel, find, h('button', { class: 'btn small-btn', title: 'Refresh now', onclick: () => { delete scr[venueSel.value]; load(); } }, '↻'), info),
+    const alertBtn = h('button', { class: 'btn small-btn', title: 'Be told when a coin enters this screen', onclick: () => openScreenAlerts({ venue: venueSel.value, top: +topSel.value, preset: SCR.PRESETS[+presetSel.value][0] }) }, '🔔 Alert on this screen');
+    box.append(h('div', { class: 'mk-bar' }, venueSel, presetSel, topSel, find, h('button', { class: 'btn small-btn', title: 'Refresh now', onclick: () => { delete scr[venueSel.value]; load(); } }, '↻'), alertBtn, info),
       h('div', { class: 'tt-table-wrap mk-scroll' }, table),
       h('p', { class: 'muted small' }, 'Click a column to sort, a row to open its chart. Hourly numbers (1h, 4h, relative volume, open interest change, RSI) are for the busiest markets; Hyperliquid\'s open interest change comes from Baizak Charts\' own samples, so it appears after the screener has run for an hour.'));
     load();
@@ -3451,6 +3452,139 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     box.append(h('div', { class: 'mk-bar' }, venueSel, metricSel, nSel, info), area);
     setTimeout(load, 0);
   }
+  // ---- screener alerts: "tell me when a coin enters this screen". With the alert server they live and
+  // run there (around the clock, with phone and chat notifications); otherwise in this tab while it's open.
+  const allScreens = () => (srv.connected ? srv.screens : state.screenAlerts || []);
+  async function saveScreen(rule, old) {
+    const clean = SCR.cleanRule(rule); // (throws with a message for bad input)
+    if (srv.connected) {
+      if (old) await srvApi('PUT', '/api/screens/' + old.id, clean); else await srvApi('POST', '/api/screens', clean);
+      return;
+    }
+    if (old) {
+      const changed = JSON.stringify([clean.venue, clean.top, clean.conds, clean.join]) !== JSON.stringify([old.venue, old.top, old.conds, old.join]);
+      Object.assign(old, clean);
+      if (changed) { old.state = null; old.lastRun = 0; }
+    } else state.screenAlerts.push({ id: uid(), created: Date.now(), fires: 0, ...clean });
+    save();
+    runLocalScreens();
+  }
+  async function removeScreen(r) {
+    if (srv.connected) await srvApi('DELETE', '/api/screens/' + r.id);
+    else { state.screenAlerts = state.screenAlerts.filter((x) => x !== r); save(); }
+  }
+  // in this tab (no alert server): due rules every minute
+  let localScreensBusy = false;
+  async function runLocalScreens() {
+    if (srv.connected || localScreensBusy || PREVIEW) return;
+    localScreensBusy = true;
+    try {
+      const now = Date.now();
+      for (const r of (state.screenAlerts || []).filter((x) => SCR.due(x, now))) {
+        r.lastRun = now;
+        let rows;
+        try { rows = await SCR.scanFor(r.venue, r.top); r.error = null; } catch (e) { r.error = e.geo ? 'blocked in your region' : e.message; continue; }
+        const hits = SCR.runRule(r, rows, now);
+        if (hits.length) {
+          r.fires = (r.fires || 0) + 1;
+          r.lastFired = now;
+          const msg = SCR.alertMessage(r, hits);
+          logAlert(msg, null);
+          notify(msg);
+        }
+      }
+      save();
+      refreshAlerts();
+      if (document.getElementById('scrAlertList')) renderScreenAlerts();
+    } finally { localScreensBusy = false; }
+  }
+  function screenStatus(r) {
+    if (!r.active) return 'paused';
+    const parts = [srv.connected ? 'on the alert server' : 'in this tab'];
+    if (r.error) parts.push('⚠ ' + r.error);
+    else if (r.matching != null) parts.push(`${r.matching} match now`);
+    if (r.fires) parts.push(`fired ${r.fires}×${r.lastFired ? ', last ' + new Date(r.lastFired).toLocaleString(undefined, { hour12: false, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}`);
+    return parts.join(' · ');
+  }
+  let screenPrefill = null;
+  function openScreenAlerts(prefill) {
+    screenPrefill = prefill || null;
+    const list = h('div', { id: 'scrAlertList', class: 'scr-alerts' });
+    const body = h('div', {}, h('p', { class: 'muted' }, 'A screener alert tells you when a coin enters a screen: a volume spike, an open-interest surge, any conditions you choose. Each coin at most once per cooldown. ' +
+      (srv.connected ? 'They run on the alert server, around the clock, with its notifications (phone, Telegram…).' : 'Without the alert server they run while Baizak Charts is open.')), list);
+    openModal('Screener alerts', body, { wide: true, footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: () => editScreen(null, screenPrefill) }, '+ New screener alert')] });
+    renderScreenAlerts();
+    if (prefill) editScreen(null, prefill);
+  }
+  function renderScreenAlerts() {
+    const list = document.getElementById('scrAlertList');
+    if (!list) return;
+    const rules = allScreens();
+    list.replaceChildren(...(rules.length ? rules.map((r) => h('div', { class: 'scr-al' },
+      h('div', { class: 'scr-al-main' }, h('b', {}, r.name), h('span', { class: 'muted' }, ` · ${SCR.VENUES[r.venue] ? SCR.VENUES[r.venue].name : r.venue}, top ${r.top}, every ${r.every} min`),
+        h('div', {}, SCR.ruleText(r)), h('div', { class: 'muted small' }, screenStatus(r))),
+      h('div', { class: 'scr-al-btns' },
+        h('button', { class: 'btn small-btn', onclick: async () => { try { await saveScreen({ ...r, active: !r.active }, r); } catch (e) { toast(e.message, 'warn'); } renderScreenAlerts(); refreshAlerts(); } }, r.active ? 'Pause' : 'Resume'),
+        h('button', { class: 'btn small-btn', onclick: () => editScreen(r) }, 'Edit'),
+        h('button', { class: 'btn small-btn danger', onclick: async () => { try { await removeScreen(r); } catch (e) { toast(e.message, 'warn'); } renderScreenAlerts(); refreshAlerts(); } }, 'Delete'))))
+      : [h('p', { class: 'muted' }, 'No screener alerts yet.')]));
+  }
+  function editScreen(old, prefill = {}) {
+    const r = old ? JSON.parse(JSON.stringify(old)) : { name: prefill.preset && prefill.preset !== 'All markets' ? prefill.preset : 'Volume spikes', venue: prefill.venue || state.scrVenue || 'BINANCEF', top: prefill.top || 100,
+      conds: SCR.condsOf(prefill.preset && prefill.preset !== 'All markets' ? prefill.preset : 'Volume spikes'), join: 'all', every: 15, cooldown: 240, active: true };
+    const name = h('input', { type: 'text', value: r.name, maxlength: 60 });
+    const venue = h('select', {}, Object.entries(SCR.VENUES).map(([k, v]) => h('option', { value: k, selected: k === r.venue }, v.name)));
+    const top = h('select', {}, [50, 100, 200].map((n) => h('option', { value: n, selected: n === r.top }, `Top ${n} by volume`)));
+    const preset = h('select', {}, h('option', { value: '' }, 'Start from a preset…'), Object.keys(SCR.PRESET_RULES).map((k) => h('option', { value: k }, k)));
+    const join = h('select', {}, h('option', { value: 'all', selected: r.join !== 'any' }, 'all of these'), h('option', { value: 'any', selected: r.join === 'any' }, 'any of these'));
+    const every = h('select', {}, [5, 15, 30, 60].map((n) => h('option', { value: n, selected: n === r.every }, `every ${n} minutes`)));
+    const cooldown = h('select', {}, [[60, 'once an hour'], [240, 'once in 4 hours'], [720, 'once in 12 hours'], [1440, 'once a day']].map(([n, l]) => h('option', { value: n, selected: n === r.cooldown }, l)));
+    const condBox = h('div', { class: 'scr-conds' }), preview = h('p', { class: 'muted small' });
+    const condRow = (c) => {
+      const key = h('select', {}, SCR.METRICS.map(([k, l]) => h('option', { value: k, selected: k === c.key }, l)));
+      const op = h('select', {}), val = h('select', {}), num = h('input', { type: 'number', step: 'any', value: c.op === 'is' ? '' : c.value });
+      const sync = () => {
+        const sig = key.value === 'signal';
+        op.replaceChildren(...(sig ? [h('option', { value: 'is' }, 'is')] : ['>', '>=', '<', '<='].map((o) => h('option', { value: o, selected: o === c.op }, o.replace('>=', '≥').replace('<=', '≤')))));
+        val.replaceChildren(...SCR.SIGNALS.map((x) => h('option', { value: x, selected: x === c.value }, x)));
+        val.hidden = !sig; num.hidden = sig;
+      };
+      key.addEventListener('change', () => { c.key = key.value; sync(); update(); });
+      for (const el of [op, val, num]) el.addEventListener('input', update);
+      sync();
+      const row = h('div', { class: 'scr-cond' }, key, op, num, val, h('button', { class: 'icon-btn', title: 'Remove', onclick: () => { row.remove(); update(); } }, '✕'));
+      row.read = () => ({ key: key.value, op: key.value === 'signal' ? 'is' : op.value, value: key.value === 'signal' ? val.value : num.value });
+      return row;
+    };
+    const setConds = (cs) => { condBox.replaceChildren(...cs.map(condRow)); update(); };
+    const read = () => ({ name: name.value, venue: venue.value, top: +top.value, conds: [...condBox.children].map((x) => x.read()), join: join.value, every: +every.value, cooldown: +cooldown.value, active: old ? old.active : true, ...(old && old.channels ? { channels: old.channels } : {}) });
+    function update() {
+      // what matches right now, from the screener's latest scan of that exchange
+      const D = scr[venue.value], cur = read();
+      if (!D || !D.rows.length) { preview.textContent = 'Open the Screener on this exchange to see what matches right now.'; return; }
+      let rule;
+      try { rule = SCR.cleanRule(cur); } catch (e) { preview.textContent = e.message; return; }
+      const hits = D.rows.filter((x) => SCR.matches(rule, x));
+      preview.textContent = hits.length ? `Matching right now (${hits.length}): ${hits.slice(0, 12).map((x) => x.coin).join(', ')}${hits.length > 12 ? '…' : ''}. These are noted when the alert starts; you're told about coins that match from then on.` : 'Nothing matches right now.';
+    }
+    preset.addEventListener('change', () => { if (!preset.value) return; setConds(SCR.condsOf(preset.value)); if (!old) name.value = preset.value; preset.value = ''; });
+    for (const el of [venue, top, join]) el.addEventListener('change', update);
+    const row = (label, ...ctl) => h('label', {}, h('span', {}, label), h('span', { class: 'tf-pick' }, ...ctl));
+    const form = h('div', { class: 'form scr-form' }, row('Name', name), row('Exchange', venue, top), row('Conditions', preset), condBox,
+      h('div', { class: 'scr-add' }, h('button', { class: 'btn small-btn', onclick: () => { condBox.appendChild(condRow({ key: 'chg1h', op: '>=', value: 3 })); update(); } }, '+ Add condition'), h('span', { class: 'muted' }, 'Match'), join),
+      row('Check', every), row('Each coin at most', cooldown), preview, h('p', { class: 'muted small' }, 'Hourly numbers (1h change, relative volume, open interest change, RSI, buys) are measured for the busiest markets you choose above.'));
+    setConds(r.conds);
+    let m;
+    m = openModal(old ? 'Edit screener alert' : 'New screener alert', form, { wide: true, footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: () => { m.close(); openScreenAlerts(); } }, 'Cancel'),
+      h('button', { class: 'btn primary', onclick: async () => {
+        try { await saveScreen(read(), old); } catch (e) { toast(e.message, 'warn', 5000); return; }
+        toast(old ? 'Screener alert saved' : 'Screener alert created: you\'ll be told when a coin enters the screen', 'info', 3500);
+        m.close(); openScreenAlerts(); refreshAlerts();
+      } }, old ? 'Save' : 'Create')] });
+  }
+  setInterval(runLocalScreens, 60e3);
+  setTimeout(runLocalScreens, 15e3);
+
   const coinsOfInterest = () => {
     const mine = [active.symbol, ...state.watchlist].map((x) => DV.coinOf(x)).filter(Boolean);
     return [...new Set([...mine, ...MAJORS])];
@@ -3859,6 +3993,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     renderServerStatus();
     const box = $('#alertList');
     box.innerHTML = '';
+    const scr = allScreens();
+    if (scr.length) box.appendChild(h('div', { class: 'al-row scr-row', title: 'Screener alerts: tell you when a coin enters a screen', onclick: () => openScreenAlerts() },
+      h('b', {}, '🔔 Screener alerts'), h('span', { class: 'muted' }, `${scr.filter((r) => r.active).length} active of ${scr.length} ›`)));
+    if (!state.alerts.length && scr.length) return;
     if (!state.alerts.length) { box.appendChild(h('div', { class: 'empty' }, 'No alerts. Right-click a chart, press Alt+A, or use the bell on a script with markers.')); return; }
     for (const a of [...state.alerts].reverse()) {
       let stateText = a.active ? 'active' : a.expiredAt ? 'expired' : 'triggered';
@@ -5295,7 +5433,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   // until it is back, then reports what happened in the meantime.
   const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } };
-  const srv = { available: false, connected: false, lost: false, needsToken: false, es: null, channels: [], events: [], token: lsGet('candela.serverToken') };
+  const srv = { available: false, connected: false, lost: false, needsToken: false, es: null, channels: [], events: [], screens: [], token: lsGet('candela.serverToken') };
   const servedByServer = (a) => srv.connected && a.server;
 
   async function srvApi(method, p, body) {
@@ -5361,6 +5499,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       for (const id of state.serverDeletes) await srvApi('DELETE', '/api/alerts/' + id).catch(() => {});
       state.serverScriptDeletes = [];
       state.serverDeletes = [];
+      // screener alerts made in this tab move to the server (it runs them around the clock)
+      for (const r of [...(state.screenAlerts || [])]) {
+        try { await srvApi('POST', '/api/screens', r); state.screenAlerts = state.screenAlerts.filter((x) => x !== r); } catch (e) { /* stays here */ }
+      }
       const remote = new Set(d.alerts.map((a) => a.id));
       for (const a of state.alerts) {
         if (!AL.serverEligible(a)) continue;
@@ -5388,6 +5530,8 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
 
   function applyServerState(d) {
     srv.channels = d.channels || [];
+    srv.screens = d.screens || [];
+    if (document.getElementById('scrAlertList')) renderScreenAlerts();
     for (const ev of d.events || []) logAlert(ev.message, state.alerts.find((x) => x.id === ev.alertId) || null, ev.id, ev.t); // fired while this tab was closed
     srv.events = d.events || srv.events;
     const ids = new Set(d.alerts.map((a) => a.id));
@@ -5892,7 +6036,7 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
       ['Chart', [['Indicators', click('indBtn')], ['Compare with another symbol', click('compareBtn')], ['Drawing tools', toggleDrawTools], ['Chart layout and sync', () => toggleLayoutMenu()],
         ['Bar Replay', click('replayBtn')], ['Percent scale', click('pctBtn')], ['Logarithmic scale', click('logBtn')], ['Reset the view', click('autoBtn')], ['Undo', click('undoBtn')], ['Redo', click('redoBtn')]]],
       ['Trade and analyze', [['Strategy Tester', click('testerBtn')], ['Paper trading', click('tradeBtn')], ...($('#bookBtn').hidden ? [] : [['Order book, trades and liquidations', () => { state.flow.open = true; save(); updateFlow(); document.documentElement.classList.add('book-open'); }]]),
-        ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()]]],
+        ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()], ['Screener alerts', () => openScreenAlerts()]]],
       ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
       ['App', [['Chart settings', click('settingsBtn')], ['Light or dark', click('themeBtn')], ['Alert server and notifications', click('serverBtn')]]],
     ];
@@ -5959,5 +6103,5 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   }).catch(() => { /* offline: bStocks just show as Binance pairs */ });
 
   // handy for the devtools console
-  window.candela = { markerFeeds, evaluateMarkerAlert, state, get slots() { return slots; }, get active() { return active; }, get chart() { return active.chart; }, applyLayout };
+  window.candela = { markerFeeds, evaluateMarkerAlert, runLocalScreens, state, get slots() { return slots; }, get active() { return active; }, get chart() { return active.chart; }, applyLayout };
 })();

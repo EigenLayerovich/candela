@@ -1,4 +1,8 @@
-## New in 1.37.0
+## New in 1.38.0
+
+- **Screener alerts**: be told when a coin enters a screen (volume spikes, OI surges, funding, the OI signals, RSI, or your own conditions on any screener column), on Binance Futures, Bybit, OKX or Hyperliquid. Market → Screener → 🔔 Alert on this screen. They run on the alert server around the clock (phone, Telegram, Discord…) or in the app while it's open.
+
+## In 1.37.0
 
 - **Phone layout** (iPhone app and the web version on a phone): tabs at the bottom (Chart, Watchlist, Alerts, Market, More), a compact top bar with a pencil for the drawing tools, full-screen watchlist, alerts and dialogs, taller rows that are easier to tap.
 

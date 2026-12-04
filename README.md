@@ -575,6 +575,14 @@ the top 20 levels instead.
     low, most volatile, largest open interest), a filter, and any column to sort by. Hourly numbers are
     for the busiest 50, 100 or 200 markets. Hyperliquid publishes no open-interest history, so Baizak Charts
     keeps its own samples while the screener is open: its OI change appears after an hour.
+  - **Screener alerts**: *🔔 Alert on this screen* (or *Alerts* panel → *Screener alerts*) tells you when a
+    coin **enters** a screen: choose the exchange, the busiest 50/100/200 markets, and conditions on any
+    column (start from a preset and change it: "relative volume ≥ 2 and 1h change ≥ 3%", "OI signal is
+    longs opening", "funding ≤ −0.01%"…), all or any of them, how often to check (5–60 minutes) and how
+    often at most per coin (an hour to a day). The coins that match when you create it are only noted;
+    you're told about the ones that match from then on, several in one notification. With the alert
+    server they run there around the clock and notify you on your phone or in chat; without it, while
+    Baizak Charts is open.
   - *Market matrix*: the busiest 24 to 100 markets as tiles sized by 24h volume and colored by 1h change,
     24h change, open interest change or funding. Click a tile to open it.
 

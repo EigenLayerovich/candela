@@ -43,7 +43,7 @@ const events = new EventEmitter(); // 'fired' (event) — the desktop app shows 
 
 // ---------------------------------------------------------------------- shared app code
 globalThis.window = globalThis;
-for (const f of ['indicators.js', 'script.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js']) require(path.join(ROOT, 'js', f));
+for (const f of ['indicators.js', 'script.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js', 'screener.js']) require(path.join(ROOT, 'js', f));
 const IND = globalThis.Indicators, CS = globalThis.CandelaScript, AL = globalThis.CandelaAlerts, MD = globalThis.MarketData;
 // Interactive Brokers through IB Gateway on this computer (off until turned on in the app)
 const IBK = require(path.join(ROOT, 'ibkr.js'));
@@ -55,7 +55,7 @@ const log = (...a) => console.log(new Date().toISOString().replace('T', ' ').sli
 // ---------------------------------------------------------------------- storage
 const DEFAULT_SETTINGS = { ntfy: { server: 'https://ntfy.sh', topic: '' }, telegram: { token: '', chatId: '' }, webhook: { url: '' }, discord: { url: '' }, slack: { url: '' }, twelveData: { key: '', perMin: 8, perDay: 800 }, ibkr: { enabled: false, host: '127.0.0.1', port: 4001, clientId: 77 } };
 const CHANNELS = ['ntfy', 'telegram', 'discord', 'slack', 'webhook'];
-let db = { version: VERSION, alerts: [], scripts: [], settings: clone(DEFAULT_SETTINGS), events: [] };
+let db = { version: VERSION, alerts: [], screens: [], scripts: [], settings: clone(DEFAULT_SETTINGS), events: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function loadDb() {
@@ -124,7 +124,7 @@ function broadcast(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients) res.write(msg);
 }
-const publicState = () => ({ alerts: db.alerts, events: db.events.slice(0, 50), channels: channelsConfigured() });
+const publicState = () => ({ alerts: db.alerts, screens: db.screens || [], events: db.events.slice(0, 50), channels: channelsConfigured() });
 let stateTimer = null;
 function broadcastState() { clearTimeout(stateTimer); stateTimer = setTimeout(() => broadcast('state', publicState()), 50); }
 
@@ -143,6 +143,32 @@ function fire(a, message) {
     for (const r of results) if (!r.ok) log(`  ${r.channel} failed: ${r.error}`);
     if (!results.length) log('  (no notification channels set up: open the app → Alerts → server settings)');
   });
+}
+
+// ---------------------------------------------------------------------- screener alerts
+// "Tell me when a coin enters this screen": each due rule scans its exchange (scans shared for a minute),
+// and the coins that newly match are sent in one notification.
+const SCR = globalThis.CandelaScreener;
+let screensBusy = false;
+async function runScreens() {
+  if (screensBusy) return;
+  screensBusy = true;
+  try {
+    const now = Date.now();
+    for (const r of (db.screens || []).filter((x) => SCR.due(x, now))) {
+      r.lastRun = now;
+      let rows;
+      try { rows = await SCR.scanFor(r.venue, r.top); r.error = null; } catch (e) { r.error = e.message; continue; }
+      const hits = SCR.runRule(r, rows, now);
+      if (hits.length) {
+        r.fires = (r.fires || 0) + 1;
+        r.lastFired = now;
+        fire({ id: 'screen:' + r.id, active: true, channels: r.channels }, SCR.alertMessage(r, hits));
+      }
+    }
+    saveSoon();
+    broadcastState();
+  } finally { screensBusy = false; }
 }
 
 // an alert whose expiry date passed: switch it off and say so in the log
@@ -635,6 +661,35 @@ async function handleApi(req, res, url) {
     }
   }
   if (p === '/api/settings' && m === 'GET') return send(res, 200, publicSettings());
+  // ---- screener alerts
+  if (p === '/api/screens' && m === 'GET') return send(res, 200, db.screens || []);
+  if (p === '/api/screens' && m === 'POST') {
+    let r;
+    try { r = SCR.cleanRule(await readJson(req)); } catch (e) { if (e.badRequest) throw new BadRequest(e.message); throw e; }
+    if ((db.screens || []).length >= 50) throw new BadRequest('Up to 50 screener alerts');
+    r = { id: crypto.randomUUID().slice(0, 12), created: Date.now(), fires: 0, ...r };
+    (db.screens = db.screens || []).push(r);
+    saveSoon(); broadcastState();
+    log('Screener alert added:', r.name, '·', SCR.ruleText(r));
+    setTimeout(runScreens, 1000); // note what matches now
+    return send(res, 201, r);
+  }
+  const scrM = /^\/api\/screens\/([A-Za-z0-9-]{1,40})$/.exec(p);
+  if (scrM) {
+    const r = (db.screens || []).find((x) => x.id === scrM[1]);
+    if (!r) return send(res, 404, { error: 'No such screener alert' });
+    if (m === 'DELETE') { db.screens = db.screens.filter((x) => x !== r); saveSoon(); broadcastState(); return send(res, 200, { ok: true }); }
+    if (m === 'PUT') {
+      let c;
+      try { c = SCR.cleanRule(await readJson(req)); } catch (e) { if (e.badRequest) throw new BadRequest(e.message); throw e; }
+      const changedRule = JSON.stringify([c.venue, c.top, c.conds, c.join]) !== JSON.stringify([r.venue, r.top, r.conds, r.join]);
+      Object.assign(r, c);
+      if (changedRule) { r.state = null; r.lastRun = 0; } // a new screen: start over (note what matches now)
+      saveSoon(); broadcastState();
+      setTimeout(runScreens, 1000);
+      return send(res, 200, r);
+    }
+  }
   // ---- Interactive Brokers (IB Gateway on this computer)
   if (p === '/api/ibkr/status' && m === 'GET') return send(res, 200, IBK.status());
   if (p === '/api/ibkr' && m === 'PUT') {
@@ -758,7 +813,8 @@ function start(opts = {}) {
       MD.loadBStocks().catch(() => {}); // only for nicer names in notifications (NVDAB instead of NVDABUSDT)
       db.scripts.forEach(compileScript);
       syncFeeds();
-      timers.push(setInterval(pollPrices, 5000), setInterval(pollExchangePrices, 6000), setInterval(pollStockPrices, 30000), setInterval(sweepExpired, 30000),
+      timers.push(setInterval(runScreens, 60000),
+        setInterval(pollPrices, 5000), setInterval(pollExchangePrices, 6000), setInterval(pollStockPrices, 30000), setInterval(sweepExpired, 30000),
         setInterval(() => { for (const res of clients) res.write(': keep-alive\n\n'); }, 25000));
       const port = server.address().port;
       if (!opts.quiet) {
@@ -789,4 +845,4 @@ if (require.main === module) {
   start().catch((e) => { console.error(e.message); process.exit(1); });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); log('Stopped.'); process.exit(0); });
 }
-module.exports = { start, stop, events, notifyAll, makeAlert, BadRequest };
+module.exports = { start, stop, events, notifyAll, makeAlert, BadRequest, runScreens };

@@ -534,7 +534,7 @@
 
   // ---------------------------------------------------------------- perpetual futures on OKX, Bitget, Gate.io and MEXC
   // (Their spot markets are above; Binance, Bybit and Hyperliquid perpetuals are elsewhere in this file.)
-  const futInfo = (o) => o; // funding, mark, index and open interest for the title line (see app.js futuresInfo)
+  const futInfo = (o) => o; // funding, mark, index and open interest for the title line (see app-core.js futuresInfo)
   const OKXF = {
     id: 'OKXF', name: 'OKX Futures', short: 'OKX perp', tag: 'OKF', futures: true, cors: true, rest: 'https://www.okx.com',
     tfs: OKX.tfs,

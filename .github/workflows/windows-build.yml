@@ -16,9 +16,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -131,7 +131,7 @@ jobs:
           Start-Process $un.FullName -ArgumentList '/S' -Wait
 
       - name: Keep the Windows files for publishing
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows
           path: |
@@ -145,9 +145,9 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -201,7 +201,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build the iPhone app for the simulator
         run: |
@@ -209,7 +209,7 @@ jobs:
           xcodebuild -project ios/BaizakCharts.xcodeproj -target BaizakCharts -configuration Debug \
             -sdk iphonesimulator -arch arm64 CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/ios/build" build | tail -25
           app=ios/build/Debug-iphonesimulator/BaizakCharts.app
-          test -f "$app/web/index.html" && test -f "$app/web/js/app.js" && echo 'Web app bundled: OK'
+          test -f "$app/web/index.html" && test -f "$app/web/js/app-boot.js" && echo 'Web app bundled: OK'
 
       - name: Run it in the iPhone simulator
         run: |
@@ -225,7 +225,7 @@ jobs:
           xcrun simctl spawn "$udid" log show --last 2m --predicate 'process == "BaizakCharts"' --style compact | tail -20 || true
 
       - name: Keep the screenshot
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-screenshot
           path: ios-portrait.png
@@ -234,9 +234,9 @@ jobs:
     needs: [build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: windows
           path: out/windows

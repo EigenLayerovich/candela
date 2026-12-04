@@ -37,8 +37,8 @@ The Windows app has the alert server built in, so alerts run while Baizak Charts
 also start a build from the *Actions* tab → *Windows build* → *Run workflow*.
 
 **Build it yourself**: on Windows (Node.js 18+), `npm install` then `npm run dist:win` puts both files
-in `dist/`. On Linux, `npm run dist:win-linux` builds the portable app and `npm run installer:win-linux`
-the installer (needs NSIS). Run it during development with `npm start`.
+in `dist/`. On Linux, `npm run dist:win-linux` builds the portable app. Run it during development with
+`npm start`.
 
 ## Mac app
 
@@ -958,9 +958,11 @@ It shows up in the Indicators dialog automatically, with a settings panel genera
   Bybit futures, and building missing timeframes
 - `server.js`: the alert server (also serves the app)
 - `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side
-- `desktop/`: the Windows app (Electron): `main.js` (window, tray, notifications), `preload.js`,
-  `installer.nsi` (installer), icons
-- `js/app.js`: UI: chart layouts and sync, toolbar, dialogs, watchlist, alerts, persistence
+- `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
+  `preload.js`, icons
+- `js/app-*.js`: the app shell, in 13 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, boot): chart layouts and sync,
+  the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, the phone layout
 
 ## Limits
 

@@ -10,9 +10,7 @@
     "server": "node server.js",
     "start": "electron .",
     "dist:win": "electron-builder --win nsis portable",
-    "installer:win": "makensis desktop/installer.nsi",
-    "dist:win-linux": "electron-builder --win portable dir",
-    "installer:win-linux": "makensis desktop/installer.nsi"
+    "dist:win-linux": "electron-builder --win portable dir"
   },
   "dependencies": {
     "@stoqey/ib": "1.6.15",

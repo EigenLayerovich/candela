@@ -1,0 +1,46 @@
+# Reference
+
+The project's files, and the limits to know about.
+
+## Files
+
+- `js/chart.js`: canvas chart engine (panes, axes, rendering, crosshair, interaction)
+- `js/drawings.js`: the drawing tools (each tool's points and how it's drawn; also used for selecting them)
+- `js/indicators.js`: indicator math + definitions
+- `js/script.js`: Baizak Script: lexer, parser, checker, interpreter, built-in functions
+- `js/alerts-core.js`: alert rules shared by the browser and the server
+- `js/backtest.js`: the Strategy Tester's backtest engine
+- `js/paper.js`: paper trading: accounts, orders, fills, P&L
+- `js/derivs.js`: open interest, funding and long/short history, liquidations, funding across exchanges
+- `js/screener.js`: the screener and market matrix data; `js/flowrec.js`: trades and order books recorded for
+  footprints and the liquidity heatmap
+- `js/data.js`: Binance REST/WebSocket, Twelve Data, demo feed, CSV parser
+- `js/exchanges.js`: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Binance and
+  Bybit futures, and building missing timeframes
+- `server.js`: the alert server (also serves the app)
+- `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side
+- `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
+  `preload.js`, icons
+- `js/app-*.js`: the app shell, in 13 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, boot): chart layouts and sync,
+  the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, the phone layout
+
+## Limits
+
+- Stocks and forex need a free Twelve Data key, and its free plan limits how often charts can refresh
+  (every minute or two, slower with many stock charts open). There is no pre-market or after-hours data.
+- KuCoin, MEXC and Bitfinex need the Windows app or `node server.js`; Bybit is unavailable where Bybit
+  blocks access (e.g. the US); Kraken charts stop at 720 candles back, HTX charts at 2,000.
+- Without the server, alerts only run while the tab is open. With it, the server has to stay running.
+
+## Help and reporting a problem
+
+The **?** button in the top bar (on a phone: *More → Help*) opens this documentation, the keyboard
+shortcuts, what's new in each version, and **Report a problem**.
+
+*Report a problem* puts together what helps track a problem down: the Baizak Charts version and which app
+it is, the system, the window size, the active chart, whether the alert server is connected, and the last
+errors the app ran into (in the Windows and Mac apps also the end of the update log). You see the whole
+report before it goes anywhere, and nothing is sent by itself: **Copy** it into a message, **Save** it as a
+file, or **Open a GitHub issue** with it filled in (needs a free GitHub account). API keys, tokens,
+passwords and your user name are taken out of it.

@@ -1,4 +1,5 @@
-/* What the page can ask of the desktop app: show a Windows notification, which version it is, and copy an image. */
+/* What the page can ask of the desktop app: show a Windows notification, which version it is, copy an image,
+ * install updates, and details for a problem report. */
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -15,5 +16,6 @@ contextBridge.exposeInMainWorld('candelaDesktop', {
     install: () => ipcRenderer.send('candela:update-install'),
     onChange: (cb) => { ipcRenderer.on('candela:update', (_e, u) => cb(u)); },
   },
+  diagnostics: () => ipcRenderer.invoke('candela:diagnostics'), // for "Report a problem"
   copyImage: (dataUrl) => ipcRenderer.invoke('candela:copy-image', String(dataUrl)), // resolves true when copied
 });

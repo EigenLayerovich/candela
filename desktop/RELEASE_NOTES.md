@@ -1,4 +1,10 @@
-## New in 1.38.0
+## New in 1.39.0
+
+- **Help button** (the **?** in the top bar; on a phone *More → Help*): the documentation, keyboard shortcuts, what's new, and **Report a problem**, which puts together the version, system and recent errors so a problem can be tracked down. You see it all first, nothing is sent by itself, and keys and passwords are left out.
+- **Documentation website** with a page per topic, next to the web version: https://eigenlayerovich.github.io/candela/docs/
+- **Phone layout**: long menus and dialogs (such as *More*) now scroll, so their last items can be reached.
+
+## In 1.38.0
 
 - **Screener alerts**: be told when a coin enters a screen (volume spikes, OI surges, funding, the OI signals, RSI, or your own conditions on any screener column), on Binance Futures, Bybit, OKX or Hyperliquid. Market → Screener → 🔔 Alert on this screen. They run on the alert server around the clock (phone, Telegram, Discord…) or in the app while it's open.
 

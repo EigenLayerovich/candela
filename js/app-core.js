@@ -6,6 +6,17 @@
  * top-level names. */
 'use strict';
 
+// recent errors, for "Report a problem" (kept in memory only, never sent anywhere by themselves)
+const errorLog = [];
+function logError(msg) {
+  const m = String(msg || '').slice(0, 600);
+  if (!m || (errorLog.length && errorLog[errorLog.length - 1].m === m)) return;
+  errorLog.push({ t: new Date().toISOString().slice(11, 19), m });
+  if (errorLog.length > 25) errorLog.shift();
+}
+window.addEventListener('error', (e) => logError(e.error && e.error.stack ? e.error.stack : `${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno})`));
+window.addEventListener('unhandledrejection', (e) => logError('Unhandled: ' + (e.reason && e.reason.stack ? e.reason.stack : e.reason)));
+
 const { Chart, decimalsFor } = window.CandelaChart;
 const CC = window.CandelaChart;
 const MD = window.MarketData, IND = window.Indicators;

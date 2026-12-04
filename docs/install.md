@@ -1,0 +1,157 @@
+# Install and update
+
+The Windows, Mac and iPhone apps, the web version, the phone layout, and updates.
+
+## Windows app
+
+Download one of these and run it:
+
+- **Baizak-Charts-Setup-1.0.0.exe**: installer (recommended). Installs for your user only, no administrator
+  rights needed. Adds Start menu and desktop shortcuts and an entry under *Settings → Apps* to
+  uninstall it.
+- **Baizak-Charts-1.0.0-portable.exe**: a single file you can run from anywhere (it starts a bit slower,
+  since it unpacks itself each time).
+
+Windows 10 or 11, 64-bit.
+
+**"Windows protected your PC".** The app isn't signed with a paid code-signing certificate, so
+Windows SmartScreen warns the first time. Click *More info → Run anyway*. (Signing certificates cost
+money every year, which is the kind of subscription Baizak Charts is meant to avoid.)
+
+The Windows app has the alert server built in, so alerts run while Baizak Charts is open:
+
+- **Closing the window keeps Baizak Charts running** in the system tray (bottom-right, near the clock), so
+  alerts keep working. Click the tray icon to open it again; right-click it → *Quit Baizak Charts* to exit.
+- Right-click the tray icon → **Start with Windows** to have alerts running after you log in (Baizak Charts
+  starts quietly in the tray).
+- Alerts show up as **Windows notifications**, and on your phone or in chat if you set that up under
+  *Alerts → Server*.
+- Your charts, alerts, scripts and settings are stored in `%APPDATA%\Candela` (the app was called Candela
+  before 1.29; the folder kept its name so nothing is lost). Uninstalling asks whether to delete them too.
+- Keys: F11 full screen, Ctrl+R reload, F12 developer tools.
+
+**Where to get it.** Every push to `main` builds the app on GitHub's Windows machines, tests it
+(install, start, uninstall) and publishes both files on this repository's **Releases** page. You can
+also start a build from the *Actions* tab → *Windows build* → *Run workflow*.
+
+**Build it yourself**: on Windows (Node.js 18+), `npm install` then `npm run dist:win` puts both files
+in `dist/`. On Linux, `npm run dist:win-linux` builds the portable app. Run it during development with
+`npm start`.
+
+## Mac app
+
+Download **Baizak-Charts-x.y.z-mac.dmg** from the Releases page, open it and drag *Baizak Charts* into
+*Applications*. One file for Apple silicon (M1–M4) and Intel Macs, macOS 12 or newer.
+
+**"Apple could not verify…".** The app isn't signed with a paid Apple Developer ID, so macOS blocks it
+the first time. Open it once (it is refused), then go to *System Settings → Privacy & Security*, scroll
+down and click **Open Anyway** next to Baizak Charts, and confirm. After that it opens normally. (Or, in
+Terminal: `xattr -dr com.apple.quarantine "/Applications/Baizak Charts.app"`.)
+
+It works like the Windows app: the alert server is built in, and closing the window keeps it running in
+the **menu bar** (the candle icon at the top right) so alerts keep working; quit with ⌘Q or from that
+icon, where *Open at login* starts it quietly when you log in. Alerts show as macOS notifications (allow
+them when asked, or in *System Settings → Notifications*). Your data is in
+`~/Library/Application Support/Candela`. To update, quit it, then drag the new version into
+*Applications* (replace).
+
+## iPhone and iPad app
+
+The `ios/` folder is an Xcode project: the same app in a native shell, for your own iPhone or iPad. You
+need a Mac with **Xcode** (free from the App Store; for an iPhone on iOS 26, Xcode 26) and a **free Apple
+ID**. No paid developer account is needed for your own devices.
+
+1. On the Mac, get the code: `git clone https://github.com/EigenLayerovich/candela.git` (or download it
+   as a ZIP from GitHub and unzip it).
+2. Open `ios/BaizakCharts.xcodeproj` in Xcode.
+3. Xcode → *Settings → Accounts*: add your Apple ID.
+4. Click the project (top of the left column) → target *BaizakCharts* → *Signing & Capabilities*: tick
+   *Automatically manage signing* and pick your Apple ID as *Team* ("Personal Team"). If Xcode says the
+   bundle identifier is taken, change `com.baizakcharts.app` to something of your own, e.g.
+   `com.yourname.baizakcharts`.
+5. Connect the iPhone with a cable, unlock it, and tap *Trust* on it. On the iPhone, turn on
+   *Settings → Privacy & Security → Developer Mode* (it restarts).
+6. In Xcode's top bar choose your iPhone as the destination and press **Run** (▶).
+7. The first time, the iPhone refuses to open it: go to *Settings → General → VPN & Device Management*,
+   tap your Apple ID under *Developer App* and *Trust*. Then open Baizak Charts.
+
+With a free Apple ID the app works for **7 days**; then connect the iPhone and press Run again (your
+charts, drawings and settings are kept). A paid Apple Developer account ($99 a year) makes it last a
+year and allows TestFlight. To update, get the new code (`git pull`) and press Run.
+
+What's different on the phone: the app switches to its phone layout (see *Phone layout* below).
+Exchanges that need the desktop app's server (KuCoin,
+MEXC, HTX…) work, because the iPhone app relays them itself. *Copy image to clipboard* puts the chart on
+the iPhone clipboard for Telegram or any chat; *Save image*, layout files and CSV exports open the share
+sheet (Save Image, Save to Files, a chat). Alerts run while the app is open and show as iPhone
+notifications; iOS pauses apps in the background, so for alerts around the clock keep the Windows or
+Mac app running and send them to your phone (Alerts → Server: Telegram or ntfy). Interactive Brokers
+needs the desktop app.
+
+## Phone layout
+
+On a phone (the iPhone app, or the web version in a phone's browser, upright or sideways) Baizak
+Charts has a layout of its own:
+
+- **Tabs at the bottom**: *Chart*, *Watchlist* and *Alerts* each fill the screen; *Market* opens the
+  screener and the rest of the Market window; *More* has everything else (compare, layout, Bar Replay,
+  scales, undo/redo, Strategy Tester, paper trading, the order book, scripts, chart images, settings).
+- The top bar keeps the symbol, timeframes, chart type, indicators, a new alert and the **pencil**, which
+  shows or hides the drawing tools.
+- Tapping a symbol in the watchlist opens its chart. Rows are taller, easier to tap.
+- Dialogs fill the screen.
+
+Tablets and computers keep the full layout.
+
+## Web version
+
+**https://eigenlayerovich.github.io/candela/**: the same app in any browser, on a computer or a phone,
+nothing to install. It is published from this repository by GitHub Pages on every push to `main`
+(one-time setup: *Settings → Pages → Source: GitHub Actions*). If the repository is renamed to
+`baizak-charts`, the address becomes `https://eigenlayerovich.github.io/baizak-charts/`.
+
+- **Install it like an app**: on an iPhone, Safari → Share → *Add to Home Screen*; on Android, Chrome →
+  ⋮ → *Install app*; on a computer, Chrome or Edge → the install icon in the address bar. It then opens
+  full screen with its own icon.
+- Your charts, drawings and settings are kept in that browser (separately from the desktop apps).
+- Alerts run while the page is open and show as notifications (on an iPhone, only from the home-screen
+  app). For alerts around the clock, keep the Windows or Mac app running and send them to Telegram or
+  ntfy.
+- What needs a desktop app: KuCoin, MEXC, HTX and Bitfinex (they don't let web pages load their data), the
+  alert server, and Interactive Brokers. Everything else works: Binance, Bybit, OKX, Bitget, Gate.io,
+  Kraken, Coinbase, Hyperliquid, stocks, every indicator and tool.
+
+## Run it in a browser
+
+It's plain HTML/JS with no build step. The easiest way is the included server
+(needs [Node.js](https://nodejs.org) 18 or newer), which also keeps your alerts running with the
+browser closed:
+
+```bash
+cd candela
+node server.js
+```
+
+For Interactive Brokers data, install the server's one library first (`npm install --omit=dev` in
+the Baizak Charts folder). Everything else works without it.
+
+Then open http://localhost:8000.
+
+Without Node, any static web server works too (`python3 -m http.server 8000`), or open `index.html`
+directly. Everything works the same, except alerts only run while the page is open.
+
+## Updates
+
+The desktop apps (and the page served by `node server.js`) check GitHub for a newer release when they
+start and every 6 hours, and show a small notice with what's new:
+
+- **Windows (installed)**: click **Update now**. The app downloads the new version (with a progress bar)
+  and checks it; then click **Restart and update** (or the tray icon → *Restart and update*). It installs
+  quietly and opens again in a few seconds; your charts and alerts are kept. A log is kept in
+  `%APPDATA%\Candela\update.log`.
+- **Mac**: click **Download update**. The app downloads the new `.dmg` and opens it: drag Baizak Charts
+  into *Applications* and choose *Replace*, then quit (⌘Q) and open it again. (Installing by itself
+  needs an app signed with a paid Apple Developer ID.)
+- **The portable Windows app** and `node server.js`: the notice links to the download.
+
+*Skip this version* hides the notice until the next release.

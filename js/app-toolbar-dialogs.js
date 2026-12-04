@@ -194,3 +194,118 @@ function askConfirm(title, message, okLabel = 'Confirm') {
     });
   });
 }
+
+// ------------------------------------------------------------------ help, and "Report a problem"
+const REPO = 'https://github.com/EigenLayerovich/candela';
+// the documentation is published with the web version; the repository may be renamed to baizak-charts
+const DOCS_SITES = ['https://eigenlayerovich.github.io/baizak-charts/docs/', 'https://eigenlayerovich.github.io/candela/docs/'];
+let docsBase = null, webVersion = null;
+async function findDocs() {
+  if (location.protocol === 'https:' && !PREVIEW) return new URL('docs/', location.href).href; // the web version: next to it
+  if (docsBase) return docsBase;
+  for (const base of DOCS_SITES) {
+    try {
+      const r = await fetch(base + 'index.html', { method: 'HEAD', signal: AbortSignal.timeout(4000) });
+      if (r.ok) { docsBase = base; return base; }
+    } catch (e) { /* try the next one */ }
+  }
+  return DOCS_SITES[DOCS_SITES.length - 1];
+}
+function openLink(url) { window.open(url, '_blank', 'noopener'); }
+async function openDocs(page = '') { openLink(await findDocs() + page); }
+async function appVersion() {
+  const v = (window.candelaDesktop && window.candelaDesktop.version) || srv.appVersion;
+  if (v) return v;
+  if (webVersion == null) {
+    webVersion = '';
+    try { const r = await fetch('version.json', { cache: 'no-cache' }); if (r.ok) webVersion = String((await r.json()).version || ''); } catch (e) { /* unknown */ }
+  }
+  return webVersion;
+}
+function appKind() {
+  const d = window.candelaDesktop;
+  if (d && d.platform === 'ios') return 'iPhone/iPad app';
+  if (d && d.platform === 'darwin') return 'Mac app';
+  if (d && d.platform === 'win32') return 'Windows app';
+  if (d) return 'desktop app (' + d.platform + ')';
+  if (PREVIEW) return 'preview';
+  if (srv.appVersion) return 'browser, served by node server.js';
+  return location.protocol === 'https:' ? 'web version' : 'browser (' + location.protocol.replace(':', '') + ')';
+}
+function openHelpMenu(btn) {
+  const menu = $('#ctxMenu');
+  menu.innerHTML = '';
+  const item = (label, keys, fn) => menu.appendChild(h('button', { class: 'ctx-item', onclick: () => { hideMenus(); fn(); } }, label, h('span', { class: 'ctx-keys muted' }, keys)));
+  item('Documentation', '', () => openDocs());
+  item('Keyboard shortcuts', '?', openShortcuts);
+  item("What's new", '', () => openLink(REPO + '/releases'));
+  item('Report a problem…', '', openReport);
+  const ver = h('div', { class: 'menu-label' }, 'Baizak Charts');
+  menu.appendChild(h('div', { class: 'ctx-sep' }));
+  menu.appendChild(ver);
+  appVersion().then((v) => { ver.textContent = 'Baizak Charts ' + (v || '') + ' · ' + appKind(); });
+  menu.classList.remove('hidden');
+  const b = btn.getBoundingClientRect(), r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(b.right - r.width, window.innerWidth - r.width - 8)) + 'px';
+  menu.style.top = b.bottom + 4 + 'px';
+}
+// keys, tokens, passwords and your user name stay out of the report
+function redact(s) {
+  return String(s || '')
+    .replace(/([?&;\s](?:api_?key|apikey|key|token|secret|password|passwd|signature|auth)=)[^&\s"']+/gi, '$1…')
+    .replace(/(bearer|token|basic)\s+[A-Za-z0-9._~+\/=-]{8,}/gi, '$1 …')
+    .replace(/\b(bot)\d+:[A-Za-z0-9_-]{20,}/g, '$1…')
+    .replace(/([A-Za-z]:\\Users\\)[^\\\s]+/g, '$1…').replace(/(\/(?:Users|home)\/)[^\/\s]+/g, '$1…')
+    .replace(/https?:\/\/(?:[^\s\/]*@)/g, 'https://…@');
+}
+async function problemReport(what) {
+  const d = window.candelaDesktop;
+  let diag = null;
+  if (d && d.diagnostics) { try { diag = await d.diagnostics(); } catch (e) { diag = null; } }
+  const slot = active;
+  const lines = [
+    '**What happened**', '', (what || '').trim() || '(describe what you did and what went wrong)', '',
+    '**Details**', '',
+    `- Baizak Charts ${await appVersion() || '(version unknown)'}, ${appKind()}`,
+    diag && diag.os ? `- ${diag.os}${diag.electron ? ', Electron ' + diag.electron : ''}` : `- ${navigator.userAgent}`,
+    `- Window ${innerWidth}×${innerHeight} @${devicePixelRatio}x${document.documentElement.classList.contains('phone') ? ', phone layout' : ''}, ${state.theme || 'dark'} theme, language ${navigator.language}`,
+    `- Layout ${state.layout}${slot ? `, active chart ${slot.symbol} ${slot.tf || ''}${slot.chart ? ' (' + (slot.chart.chartType || 'candles') + ')' : ''}` : ''}`,
+    `- Alert server: ${srv.connected ? 'connected' : srv.available ? 'available, not connected' : 'not running'}${srv.lost ? ' (connection lost)' : ''}`,
+  ];
+  if (errorLog.length) lines.push('', '**Recent errors**', '', '```', ...errorLog.map((e) => `${e.t} ${e.m}`), '```');
+  if (diag && diag.log) lines.push('', '**Update log (last lines)**', '', '```', diag.log.trim(), '```');
+  return redact(lines.join('\n'));
+}
+async function openReport() {
+  const what = h('textarea', { class: 'search report-what', rows: 4, placeholder: 'What happened? What did you expect? Steps to make it happen again help a lot.' });
+  const pre = h('pre', { class: 'report-pre' }, 'Collecting…');
+  const refresh = async () => { pre.textContent = await problemReport(what.value); };
+  what.addEventListener('input', () => { clearTimeout(what._t); what._t = setTimeout(refresh, 300); });
+  const copy = async () => {
+    const text = await problemReport(what.value);
+    try { await navigator.clipboard.writeText(text); toast('Report copied.', 'info', 2500); } catch (e) { toast("Couldn't copy it: select the text and copy it instead.", 'warn', 4000); }
+  };
+  const saveIt = async () => {
+    const a = document.createElement('a');
+    a.download = `baizak-charts-report_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+    a.href = URL.createObjectURL(new Blob([await problemReport(what.value)], { type: 'text/plain' }));
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  const issue = async () => {
+    let body = await problemReport(what.value);
+    if (body.length > 6000) body = body.slice(0, 6000) + '\n… (shortened: paste the full report from "Copy" if it matters)';
+    const title = (what.value.trim().split('\n')[0] || 'Problem report').slice(0, 80);
+    openLink(`${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`);
+  };
+  openModal('Report a problem', h('div', { class: 'report' },
+    what,
+    h('p', { class: 'muted' }, 'This is what goes in the report. Nothing is sent by itself: copy it, save it, or open a GitHub issue with it filled in (needs a free GitHub account). Keys, tokens, passwords and your user name are left out.'),
+    pre), {
+    wide: true,
+    footer: [h('button', { class: 'btn ghost', onclick: copy }, 'Copy'), ...(PREVIEW ? [] : [h('button', { class: 'btn ghost', onclick: saveIt }, 'Save as file')]),
+      h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: issue }, 'Open a GitHub issue')],
+  });
+  refresh();
+  what.focus();
+}

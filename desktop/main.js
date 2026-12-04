@@ -7,6 +7,7 @@
 const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMain, dialog, clipboard, ClipboardItem, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 
 const MAC = process.platform === 'darwin';
 const APP_ID = 'com.candela.charts'; // must match "appId" in package.json (Windows uses it for notifications)
@@ -119,6 +120,13 @@ async function boot() {
   ipcMain.on('candela:update-mode', (e) => { e.returnValue = updateMode(); });
   ipcMain.handle('candela:update-start', (_e, version) => startUpdate(version));
   ipcMain.handle('candela:update-state', () => update);
+  // for "Report a problem": the system, and the end of the update log (no keys or tokens are ever written there)
+  ipcMain.handle('candela:diagnostics', () => {
+    let log = '';
+    try { log = fs.readFileSync(path.join(app.getPath('userData'), 'update.log'), 'utf8').split('\n').filter(Boolean).slice(-15).map((l) => l.slice(0, 400)).join('\n'); } catch (e) { /* no log yet */ }
+    const sys = MAC ? `macOS ${process.getSystemVersion()}` : process.platform === 'win32' ? `Windows ${os.release()}` : `${os.type()} ${os.release()}`;
+    return { os: `${sys} ${os.arch()}${app.isPackaged ? '' : ', not packaged'}`, electron: process.versions.electron, updateMode: updateMode(), log };
+  });
   ipcMain.on('candela:update-install', () => installUpdate());
   // chart snapshots, to paste into a chat. Electron 45 replaced clipboard.writeImage with the web-style
   // clipboard.write([new ClipboardItem(…)]); older versions still have writeImage.

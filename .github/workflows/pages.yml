@@ -31,7 +31,13 @@ jobs:
           mkdir -p _site
           cp index.html manifest.webmanifest sw.js _site/
           cp -R css js web-icons _site/
+          node -e "console.log(JSON.stringify({ version: require('./package.json').version }))" > _site/version.json
           ls -la _site
+
+      - name: Build the documentation (served at /docs/)
+        run: |
+          pip install markdown==3.7
+          python3 docs/build.py _site/docs
 
       - uses: actions/configure-pages@v6
 

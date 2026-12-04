@@ -1,7 +1,7 @@
 {
   "name": "candela",
   "productName": "Baizak Charts",
-  "version": "1.38.0",
+  "version": "1.39.0",
   "description": "Free charting: live crypto and stocks, indicators, custom scripts and alerts",
   "main": "desktop/main.js",
   "author": "Baizak Charts",
@@ -10,7 +10,8 @@
     "server": "node server.js",
     "start": "electron .",
     "dist:win": "electron-builder --win nsis portable",
-    "dist:win-linux": "electron-builder --win portable dir"
+    "dist:win-linux": "electron-builder --win portable dir",
+    "dist:mac": "electron-builder --mac dmg --universal"
   },
   "dependencies": {
     "@stoqey/ib": "1.6.15",

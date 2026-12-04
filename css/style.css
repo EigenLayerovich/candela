@@ -912,7 +912,7 @@ html.phone #phoneTabs { display: flex; flex: none; height: 56px; padding-bottom:
 /* the top bar keeps the essentials; the rest is under More */
 html.phone .topbar .spacer, html.phone #layoutBtn, html.phone #scriptBtn, html.phone #compareBtn, html.phone #replayBtn, html.phone #testerBtn, html.phone #tradeBtn,
 html.phone #bookBtn, html.phone #acrossBtn, html.phone #marketBtn, html.phone #pctBtn, html.phone #logBtn, html.phone #autoBtn, html.phone #snapBtn, html.phone #undoBtn,
-html.phone #redoBtn, html.phone #settingsBtn, html.phone #themeBtn, html.phone #sideBtn, html.phone .sym-ex { display: none !important; }
+html.phone #redoBtn, html.phone #settingsBtn, html.phone #helpBtn, html.phone #themeBtn, html.phone #sideBtn, html.phone .sym-ex { display: none !important; }
 html.phone #drawBtn { display: inline-flex; }
 html.phone .topbar { gap: 2px; padding: 0 4px; }
 html.phone .main { position: relative; }
@@ -932,8 +932,8 @@ html.phone .side-head { padding: 12px 14px 8px; }
 html.phone .flow-dock { display: none !important; }
 html.phone.book-open .flow-dock:not(.hidden) { display: flex !important; position: absolute; inset: 0; width: auto; z-index: 26; }
 /* dialogs and menus: full screen */
-html.phone .backdrop { padding: 0; place-items: stretch; }
-html.phone .modal, html.phone .modal.wide, html.phone .modal.xwide, html.phone .modal.mk-modal { width: 100% !important; max-width: 100vw !important; min-width: 0; height: 100%; max-height: none; border-radius: 0; border: 0; }
+html.phone .backdrop { padding: 0; place-items: stretch; grid-template-rows: minmax(0, 1fr); }
+html.phone .modal, html.phone .modal.wide, html.phone .modal.xwide, html.phone .modal.mk-modal { width: 100% !important; max-width: 100vw !important; min-width: 0; height: 100%; max-height: 100dvh; border-radius: 0; border: 0; }
 html.phone .modal-body { overflow-x: auto; min-width: 0; }
 html.phone .modal-foot { flex-wrap: wrap; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 html.phone #layoutMenu { top: 52px !important; left: 8px !important; right: 8px; width: auto; max-height: calc(100% - 120px); overflow-y: auto; }
@@ -960,3 +960,9 @@ html.phone .hbtn, html.phone .tf { min-height: 34px; }
 .scr-form input[type="text"] { height: 32px; border: 1px solid var(--border); background: var(--bg); border-radius: 6px; padding: 0 8px; width: 220px; }
 .btn.danger { color: var(--down); }
 html.phone .scr-al { flex-direction: column; }
+
+/* Report a problem */
+.report { display: flex; flex-direction: column; gap: 10px; }
+.report .report-what { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
+.report p { margin: 0; font-size: 12px; }
+.report-pre { margin: 0; max-height: 300px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg2, rgba(127,127,127,.08)); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }

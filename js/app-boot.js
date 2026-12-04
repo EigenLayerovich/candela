@@ -53,6 +53,7 @@ function showContextMenu(slot, info) {
   item('Reset chart view', () => chart.resetView());
   item('Chart settings… (colors, background)', openChartSettings);
   item('Keyboard shortcuts (?)', openShortcuts);
+  item('Documentation', () => openDocs());
   item('Add indicator…', openIndicatorPicker);
   item('Compare symbol…', () => openCompareSearch());
   if (slots.length > 1) item('Maximize this chart', () => { state.charts.splice(0, 0, ...state.charts.splice(slots.indexOf(slot), 1)); rebuildSlots('1'); });
@@ -219,6 +220,7 @@ function openPhoneMore() {
       ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()], ['Screener alerts', () => openScreenAlerts()]]],
     ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
     ['App', [['Chart settings', click('settingsBtn')], ['Light or dark', click('themeBtn')], ['Alert server and notifications', click('serverBtn')]]],
+    ['Help', [['Documentation', () => openDocs()], ['Report a problem', openReport]]],
   ];
   let m;
   const body = h('div', { class: 'pm-list' }, groups.map(([title, items]) => h('div', { class: 'pm-group' }, h('div', { class: 'menu-label' }, title),

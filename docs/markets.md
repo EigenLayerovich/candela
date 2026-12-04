@@ -2,15 +2,15 @@
 
 Crypto exchanges, stocks and forex, Interactive Brokers, crypto market cap and dominance, saved candles.
 
-## Crypto exchanges: Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Hyperliquid (+ futures)
+## Crypto exchanges: Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Bitstamp, Hyperliquid (+ futures)
 
 Binance is the default. Charts, watchlist, comparisons and alerts also work with **Bybit, OKX, Bitget,
-KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex** spot markets: public data, no account or key.
+KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex and Bitstamp** spot markets: public data, no account or key.
 
 - **Symbol search**: the chips under the search box pick where to look: *All*, one exchange, or
   *Stocks & forex*. *All* shows the best matches on every exchange once you type. Exchange symbols show
   as `BTC/USD` with a small tag (`BY` Bybit, `OK` OKX, `BG` Bitget, `KC` KuCoin, `GT` Gate.io,
-  `MX` MEXC, `HX` HTX, `KR` Kraken, `CB` Coinbase, `BF` Bitfinex, `HL` Hyperliquid, `HLS` Hyperliquid spot); the chart title
+  `MX` MEXC, `HX` HTX, `KR` Kraken, `CB` Coinbase, `BF` Bitfinex, `BS` Bitstamp, `HL` Hyperliquid, `HLS` Hyperliquid spot); the chart title
   names the exchange.
 - **Across exchanges** (side panel, under the watchlist): the chart's coin on every exchange, with the
   last price, 24h change and the difference from the chart you're looking at, refreshed every 15
@@ -18,7 +18,7 @@ KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex** spot markets: public
   The **Exchanges** button in the top bar shows or hides it.
 - **Every timeframe works everywhere.** Where an exchange lacks one (Coinbase has no 4H, Kraken no 2H,
   Gate.io no 2H or weekly; HTX's daily candles start at 16:00 UTC, so its days and weeks are built too), Baizak Charts builds it from smaller candles. Weeks start on Monday on every exchange.
-- **Live updates**: WebSocket on Bybit, OKX, Bitget, Gate.io, HTX, Kraken and Bitfinex; Coinbase builds the current candle from live trades;
+- **Live updates**: WebSocket on Bybit, OKX, Bitget, Gate.io, HTX, Kraken and Bitfinex; Coinbase and Bitstamp build the current candle from live trades;
   KuCoin and MEXC refresh every 3–4 seconds.
 - **Alerts** (price, conditions, drawn lines and script markers) work on every exchange, in the browser and on the alert server.
 
@@ -31,6 +31,8 @@ Things to know:
   so; elsewhere it works like the others.
 - **Kraken** only gives the latest 720 candles of each timeframe (e.g. 30 days of 1H), and **HTX** the
   latest 2,000 (daily and weekly charts reach back about 330 days), so you can't scroll back further there.
+- **Bitstamp** works in every version, the web version included, with history back to 2011 for BTC/USD. Its
+  perpetual futures aren't included (spot only).
 - Bitfinex calls Tether **UST** and USD Coin **UDC**; Baizak Charts shows them as USDT and USDC.
 - Coinbase's candle history can lag a minute behind; the live feed fills in the current candle.
 

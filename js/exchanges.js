@@ -1,4 +1,4 @@
-/* Baizak Charts — more crypto exchanges: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex,
+/* Baizak Charts — more crypto exchanges: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex and Bitstamp,
  * Hyperliquid (perpetuals and spot), plus Binance and Bybit perpetual futures (Binance spot lives in data.js).
  *
  * Symbols are written EXCHANGE:BASE/QUOTE, e.g. "KRAKEN:BTC/USD", "KUCOIN:ETH/USDT". Every exchange gets
@@ -6,7 +6,7 @@
  * intervals it offers. Timeframes an exchange lacks (Coinbase has no 4H, Kraken no 2H…) are built from
  * smaller candles, so every exchange supports every timeframe.
  *
- * Browser access: most exchanges allow web pages to call them. KuCoin, MEXC and Bitfinex don't, so they go through
+ * Browser access: most exchanges allow web pages to call them (Bitstamp: all but two addresses, see there). KuCoin, MEXC and Bitfinex don't, so they go through
  * the Baizak Charts server (the Windows app and `node server.js` have one); Bybit is tried directly first. */
 (function (root) {
   'use strict';
@@ -794,6 +794,100 @@
     },
   };
 
+  // ---------------------------------------------------------------- Bitstamp
+  // Spot markets (Bitstamp's perpetuals are left out). Candles from REST, 1,000 per request, back to 2011 for
+  // BTC/USD; no live candle feed, so the current candle is built from live trades (like Coinbase).
+  const BITSTAMP = {
+    id: 'BITSTAMP', name: 'Bitstamp', tag: 'BS', cors: true, rest: 'https://www.bitstamp.net', quotes: ['USD', 'USDT', 'USDC', 'EUR'],
+    tfs: { '1m': 60, '3m': 180, '5m': 300, '15m': 900, '30m': 1800, '1h': 3600, '2h': 7200, '4h': 14400, '6h': 21600, '12h': 43200, '1d': 86400 },
+    sym: (b, q) => (b + q).toLowerCase(),
+    async pairs() {
+      const list = await get(this, `${this.rest}/api/v2/markets/`);
+      return list.filter((p) => p.market_type === 'SPOT' && p.trading === 'Enabled').map((p) => [p.base_currency, p.counter_currency]);
+    },
+    // { timestamp(s), open, high, low, close, volume }, oldest first
+    history(b, q, tf, opts) {
+      return pages(opts, 1000, async (n, end) => {
+        let url = `${this.rest}/api/v2/ohlc/${this.sym(b, q)}/?step=${this.tfs[tf]}&limit=${n}`;
+        if (end) url += `&end=${Math.floor(end / 1000)}`;
+        const j = await get(this, url).catch((e) => { throw /HTTP 404/.test(e.message) ? err(`Bitstamp has no ${b}/${q} market`, { fatal: true }) : e; });
+        if (!j.data || !Array.isArray(j.data.ohlc)) throw err(`Bitstamp: ${j.reason || j.message || 'no ' + b + '/' + q + ' market'}`, { fatal: true });
+        return j.data.ohlc.map((r) => ({ t: r.timestamp * 1000, o: +r.open, h: +r.high, l: +r.low, c: +r.close, v: +r.volume }));
+      });
+    },
+    // the current candle from live trades, re-synced with the REST candles every minute
+    stream(b, q, tf, onBar, onStatus) {
+      const iv = TF[tf], channel = 'live_trades_' + this.sym(b, q);
+      let cur = null;
+      const sync = async () => {
+        try { for (const bar of await this.history(b, q, tf, { limit: 2 })) { if (!cur || bar.t >= cur.t) cur = { ...bar }; onBar({ ...bar }); } } catch (e) { /* next time */ }
+      };
+      sync();
+      const resync = setInterval(sync, 60000);
+      const stop = socket('wss://ws.bitstamp.net', {
+        onOpen: (send) => send({ event: 'bts:subscribe', data: { channel } }),
+        onMessage: (m) => {
+          if (m.event !== 'trade' || m.channel !== channel || !cur || !m.data) return;
+          const p = +m.data.price, size = +m.data.amount, t = Math.floor(+m.data.microtimestamp / 1000 / iv) * iv;
+          if (t > cur.t) cur = { t, o: p, h: p, l: p, c: p, v: size };
+          else if (t === cur.t) { cur.h = Math.max(cur.h, p); cur.l = Math.min(cur.l, p); cur.c = p; cur.v += size; } else return;
+          onBar({ ...cur });
+        },
+        onStatus, ping: { every: 30000, msg: { event: 'bts:heartbeat' } },
+      });
+      return () => { clearInterval(resync); stop(); };
+    },
+    // Every pair's 24-hour ticker comes in one reply, but that address only sometimes lets web pages read it;
+    // where it doesn't, the same numbers come from the last 24 hourly candles (which always can be read).
+    tickCache: null,
+    async ticker(b, q) {
+      if (!this.tickCache || Date.now() - this.tickCache.t > 10000) {
+        const p = get({ name: 'Bitstamp', cors: 'unknown' }, `${this.rest}/api/v2/ticker/`).then((list) => Object.fromEntries(list.map((x) => [x.pair, x])));
+        this.tickCache = { t: Date.now(), p };
+        p.catch(() => { if (this.tickCache && this.tickCache.p === p) this.tickCache = { t: Date.now() + 50000, p: Promise.resolve(null) }; }); // try again in a minute
+      }
+      const all = await this.tickCache.p.catch(() => null), x = all && all[`${b}/${q}`];
+      if (x) return { c: +x.last, o: +x.open_24, vq: +x.volume * +x.last };
+      const bars = await this.history(b, q, '1h', { limit: 25 });
+      if (!bars.length) throw err(`Bitstamp: no price for ${b}/${q}`);
+      const day = bars.slice(-24), last = day[day.length - 1];
+      return { c: last.c, o: day[0].o, vq: day.reduce((sum, k) => sum + k.v * k.c, 0) };
+    },
+    // the top 100 levels a side, sent whole on every change
+    book(b, q, opts, onBook, onStatus) {
+      const st = newBook(), out = bookEmitter(st, opts, onBook), channel = 'order_book_' + this.sym(b, q);
+      const stop = socket('wss://ws.bitstamp.net', {
+        onOpen: (send) => send({ event: 'bts:subscribe', data: { channel } }),
+        onMessage: (m) => {
+          if (m.event !== 'data' || m.channel !== channel || !m.data || !m.data.bids) return;
+          st.bids.clear(); st.asks.clear();
+          setLevels(st.bids, m.data.bids); setLevels(st.asks, m.data.asks);
+          out.emit();
+        },
+        onStatus, ping: { every: 30000, msg: { event: 'bts:heartbeat' } },
+      });
+      return () => { out.stop(); stop(); };
+    },
+    // type 0 = the buyer took the offer, 1 = the seller hit the bid
+    trades(b, q, onTrades, onStatus) {
+      let stopped = false;
+      const channel = 'live_trades_' + this.sym(b, q);
+      // the recent trades address doesn't allow web pages: directly where it can, else through the Baizak Charts server
+      get({ name: 'Bitstamp', cors: 'unknown' }, `${this.rest}/api/v2/transactions/${this.sym(b, q)}/?time=minute`).then((r) => {
+        if (!stopped && Array.isArray(r)) onTrades(r.slice(0, 100).map((x) => ({ t: x.date * 1000, px: +x.price, sz: +x.amount, buy: String(x.type) === '0', id: +x.tid })).sort((x, y) => x.t - y.t));
+      }, () => {});
+      const stop = socket('wss://ws.bitstamp.net', {
+        onOpen: (send) => send({ event: 'bts:subscribe', data: { channel } }),
+        onMessage: (m) => {
+          const d = m.data;
+          if (m.event === 'trade' && m.channel === channel && d) onTrades([{ t: Math.floor(+d.microtimestamp / 1000), px: +d.price, sz: +d.amount, buy: d.type === 0, id: d.id }]);
+        },
+        onStatus, ping: { every: 30000, msg: { event: 'bts:heartbeat' } },
+      });
+      return () => { stopped = true; stop(); };
+    },
+  };
+
   // ---------------------------------------------------------------- Hyperliquid
   // One POST endpoint for everything ({ type: … }); candles go back 5,000 candles per timeframe. Perpetuals are
   // the main market, plus the HIP-3 markets other teams run on it (stock, index and commodity perps such as
@@ -946,8 +1040,8 @@
   const HYPERLIQUID = hyperliquid(false);
   const HYPERLIQUIDS = hyperliquid(true);
 
-  const EXCHANGES = { BYBIT, OKX, BITGET, KUCOIN, GATE, MEXC, HTX, KRAKEN, COINBASE, BITFINEX, BINANCEF, BYBITF, OKXF, BITGETF, GATEF, MEXCF, HYPERLIQUID, HYPERLIQUIDS };
-  const ID_RE = /^(BYBIT|OKX|BITGET|KUCOIN|GATE|MEXC|HTX|KRAKEN|COINBASE|BITFINEX|BINANCEF|BYBITF|OKXF|BITGETF|GATEF|MEXCF|HYPERLIQUID|HYPERLIQUIDS):([A-Z0-9.]+)\/([A-Z0-9.]+)$/;
+  const EXCHANGES = { BYBIT, OKX, BITGET, KUCOIN, GATE, MEXC, HTX, KRAKEN, COINBASE, BITFINEX, BITSTAMP, BINANCEF, BYBITF, OKXF, BITGETF, GATEF, MEXCF, HYPERLIQUID, HYPERLIQUIDS };
+  const ID_RE = /^(BYBIT|OKX|BITGET|KUCOIN|GATE|MEXC|HTX|KRAKEN|COINBASE|BITFINEX|BITSTAMP|BINANCEF|BYBITF|OKXF|BITGETF|GATEF|MEXCF|HYPERLIQUID|HYPERLIQUIDS):([A-Z0-9.]+)\/([A-Z0-9.]+)$/;
   function parse(sym) {
     const m = ID_RE.exec(sym || '');
     return m ? { ex: EXCHANGES[m[1]], b: m[2], q: m[3] } : null;

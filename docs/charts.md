@@ -5,7 +5,7 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 ## Features
 
 - **Live data**: every Binance spot pair (BTC, ETH, SOL, ~3,000 pairs), real-time via WebSocket,
-  with a bar-close countdown; plus Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase and Bitfinex, and Binance and
+  with a bar-close countdown; plus Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex and Bitstamp, and Binance and
   Bybit perpetual futures with funding rate and open interest (see above). **Stocks and ETFs** as Binance bStocks (free, live, no key) or via
   Twelve Data with forex too (free key); see above.
   Scroll or zoom left and older history loads automatically.

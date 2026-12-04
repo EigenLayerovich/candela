@@ -529,6 +529,7 @@ const PROXY_ALLOW = [
   ['api.hbdm.com', /^\/linear-swap-api\/v1\/swap_batch_funding_rate$/],
   ['api-futures.kucoin.com', /^\/api\/v1\/contracts\/active$/],
   ['api.mexc.com', /^\/api\/v3\/(klines|ticker\/24hr|exchangeInfo)$/],
+  ['www.bitstamp.net', /^\/api\/v2\/(ticker\/|transactions\/[a-z0-9]+\/)$/],
   ['api-pub.bitfinex.com', /^\/v2\/(candles\/trade:[0-9a-zA-Z]+:t[A-Z0-9:]+\/hist|ticker\/t[A-Z0-9:]+|conf\/pub:list:pair:exchange)$/],
 ];
 const isLoopback = (h) => ['127.0.0.1', 'localhost', '::1', '0:0:0:0:0:0:0:1'].includes(h) || h.startsWith('127.');

@@ -27,10 +27,10 @@ These are Baizak Charts' own versions of widely used ideas; settings and colors 
 ## Order book and trades
 
 The **Book** button (top bar) opens a column next to the chart with the live **order book** and **trades** on
-Binance (spot), Binance Futures, Bybit, Bybit Futures and Hyperliquid, plus **liquidations** for any crypto
+Binance (spot), Binance Futures, Bybit, Bybit Futures, Bitstamp and Hyperliquid, plus **liquidations** for any crypto
 coin. The book shows 12 levels a side with sizes, running totals and depth bars, the spread and the bid/ask
 balance; group prices by 1, 2, 5, 10, 100… (on Binance the book is kept from a 1,000-level snapshot plus live
-changes, on Bybit 200 levels). Trades show each fill as it happens (buys green, sells red, big ones
+changes, on Bybit 200 levels, on Bitstamp 100). Trades show each fill as it happens (buys green, sells red, big ones
 highlighted from a size you pick) and the last minute's buy and sell volume. Click a price in the book to
 place a paper order there. Where Binance Futures can't be reached for the full snapshot, the book shows
 the top 20 levels instead.

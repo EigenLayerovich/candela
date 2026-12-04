@@ -22,8 +22,8 @@ The desktop apps update themselves (*Update* in the notice at the top when a new
 
 ## What's in it
 
-- **Markets**: Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex and
-  Hyperliquid (spot and futures, public data, no account); stocks, ETFs and forex (Twelve Data or Interactive
+- **Markets**: Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex,
+  Bitstamp and Hyperliquid (spot and futures, public data, no account); stocks, ETFs and forex (Twelve Data or Interactive
   Brokers through IB Gateway, read-only); crypto market cap and dominance indices (TOTAL, TOTAL2, TOTAL3,
   OTHERS, BTC.D…) built from live prices.
 - **Charts**: candles, Heikin Ashi, Renko, Kagi, Point & Figure, Line break, Range bars, footprint and TPO;

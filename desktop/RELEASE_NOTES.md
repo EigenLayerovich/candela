@@ -1,4 +1,8 @@
-## New in 1.39.0
+## New in 1.40.0
+
+- **Bitstamp** added: every Bitstamp spot market (BTC/USD back to 2011, ETH, XRP, SOL… in USD, EUR, USDT and USDC) with every timeframe, live candles, the live order book and trades, watchlist, comparisons, alerts and the *Across exchanges* panel. Works in the web version too. Pick the **Bitstamp** chip in symbol search.
+
+## In 1.39.0
 
 - **Help button** (the **?** in the top bar; on a phone *More → Help*): the documentation, keyboard shortcuts, what's new, and **Report a problem**, which puts together the version, system and recent errors so a problem can be tracked down. You see it all first, nothing is sent by itself, and keys and passwords are left out.
 - **Documentation website** with a page per topic, next to the web version: https://eigenlayerovich.github.io/candela/docs/

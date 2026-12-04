@@ -15,7 +15,7 @@ The project's files, and the limits to know about.
 - `js/screener.js`: the screener and market matrix data; `js/flowrec.js`: trades and order books recorded for
   footprints and the liquidity heatmap
 - `js/data.js`: Binance REST/WebSocket, Twelve Data, demo feed, CSV parser
-- `js/exchanges.js`: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Binance and
+- `js/exchanges.js`: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Bitstamp, Binance and
   Bybit futures, and building missing timeframes
 - `server.js`: the alert server (also serves the app)
 - `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side

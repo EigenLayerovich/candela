@@ -56,7 +56,7 @@
     }
   }
   // where a coin trades: Binance first, then the other exchanges (spot), then Hyperliquid's perpetuals
-  const VENUES = ['OKX', 'BYBIT', 'GATE', 'BITGET', 'COINBASE', 'KRAKEN', 'BITFINEX', 'KUCOIN', 'MEXC', 'HTX', 'HYPERLIQUID'];
+  const VENUES = ['OKX', 'BYBIT', 'GATE', 'BITGET', 'COINBASE', 'KRAKEN', 'BITFINEX', 'BITSTAMP', 'KUCOIN', 'MEXC', 'HTX', 'HYPERLIQUID'];
   async function pairFinder() {
     const lists = {};
     let binance = null;

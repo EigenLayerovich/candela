@@ -102,7 +102,12 @@ jobs:
           if (Test-Path "dist\Baizak-Charts-Setup-$v.exe.blockmap") { Copy-Item "dist\Baizak-Charts-Setup-$v.exe.blockmap" feed\ }
           (Get-Content dist\latest.yml -Raw) -replace '(?m)^version: .*$', 'version: 99.0.0' | Set-Content feed\latest.yml
           $srv = Start-Process python -ArgumentList '-m', 'http.server', '8099', '--bind', '127.0.0.1', '--directory', 'feed' -PassThru
-          Start-Sleep -Seconds 2
+          # wait until the feed answers (python can take a while to start on the runner)
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            try { Invoke-WebRequest -Uri http://127.0.0.1:8099/latest.yml -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep -Seconds 1 }
+          }
+          if (-not $up) { throw 'The local update feed did not start' }
           $env:BAIZAK_UPDATE_FEED = 'http://127.0.0.1:8099'
           $env:BAIZAK_UPDATE_SELFTEST = '1'
           Start-Process $exe.FullName

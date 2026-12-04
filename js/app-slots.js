@@ -910,7 +910,7 @@ function nextSymbol() {
   if (state.sync.symbol && active) return active.symbol;
   if (PREVIEW) return slots.length ? 'DEMO' + (slots.length + 1) : 'DEMO';
   const shown = new Set(slots.map((s) => s.symbol));
-  return state.watchlist.find((s) => !shown.has(s)) || active?.symbol || 'BTCUSDT';
+  return wlSyms().find((s) => !shown.has(s)) || active?.symbol || 'BTCUSDT';
 }
 
 function applyLayout(key) {

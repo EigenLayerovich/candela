@@ -197,42 +197,70 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .db-btn svg { width: 16px; height: 16px; }
 
 /* ---------- side panel ---------- */
-.side { width: 280px; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); min-height: 0; }
+.side { width: var(--side-w, 360px); position: relative; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); min-height: 0; }
 .side.closed { display: none; }
+/* drag the side panel's left edge to make it wider or narrower (double-click: back to the default) */
+.side-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; touch-action: none; }
+.side-resize:hover, .side-resize.on { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+html.phone .side-resize { display: none; }
 .side-sec { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--border); }
 .side-sec.grow { flex: 1; }
 .side-sec:not(.grow) { max-height: 40%; }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 6px; font-weight: 700; }
 .icon-btn { border: 0; background: transparent; width: 26px; height: 26px; border-radius: 6px; font-size: 16px; line-height: 1; color: var(--muted); }
 .icon-btn:hover { background: var(--panel-2); color: var(--text); }
-.wl-cols, .wl-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 58px 44px; align-items: center; gap: 6px; padding: 0 12px; }
-.wl-cols { font-size: 11px; color: var(--muted); padding-bottom: 4px; }
+.wl-cols, .wl-row { display: grid; grid-template-columns: var(--wl-grid, minmax(0, 1.5fr) minmax(0, 1.05fr) minmax(0, 0.85fr) 58px); align-items: center; gap: 6px; padding: 0 10px 0 14px; }
+.wl-cols { font-size: 11px; color: var(--muted); padding-bottom: 5px; border-bottom: 1px solid var(--border); }
 .wl-cols span:not(:first-child) { text-align: right; }
 .scroll { overflow-y: auto; min-height: 0; }
-.wl-row { height: 32px; cursor: pointer; position: relative; font-variant-numeric: tabular-nums; user-select: none; }
+.wl-row { height: 36px; cursor: pointer; position: relative; font-variant-numeric: tabular-nums; user-select: none; font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
 .wl-row:hover { background: var(--panel-2); }
-/* moving a row: grab it (on touch screens by the grip at its left edge) */
-.wl-grip { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); width: 8px; height: 14px; opacity: 0; cursor: grab; touch-action: none;
+/* moving a row: drag it anywhere (on touch screens by the grip at its left edge) */
+.wl-grip { position: absolute; left: 1px; top: 50%; transform: translateY(-50%); width: 8px; height: 14px; opacity: 0; cursor: grab; touch-action: none; display: none;
   background: radial-gradient(circle, var(--muted) 1.1px, transparent 1.4px) 0 0 / 4px 4.5px; }
-.wl-row:hover .wl-grip { opacity: 0.7; }
-@media (pointer: coarse) { .wl-grip { opacity: 0.5; width: 12px; left: 0; } }
+@media (pointer: coarse) { .wl-grip { display: block; opacity: 0.5; width: 12px; left: 0; } .wl-flag { display: none; } }
 .wl-row.dragging { background: var(--panel-2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); z-index: 3; cursor: grabbing; }
 .wl-row.dragging .wl-grip { opacity: 1; }
 .wl-arranging { user-select: none; cursor: grabbing; }
 .wl-arranging .wl-row:not(.dragging) { transition: background 0.1s; }
-.wl-row.active { background: var(--accent-soft); }
-.wl-sym { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wl-last { text-align: right; color: var(--text); }
-.wl-chg { text-align: right; font-weight: 600; }
-.wl-row.is-up .wl-chg { color: var(--up); }
-.wl-row.is-down .wl-chg { color: var(--down); }
+/* the open chart's row: a frame */
+.wl-row.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 7px; border-bottom-color: transparent; }
+.wl-sym { font-weight: 600; overflow: hidden; white-space: nowrap; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wl-name { overflow: hidden; text-overflow: ellipsis; }
+.wl-sym .ex-tag { margin-left: -3px; flex: none; font-size: 8.5px; padding: 0 2px; }
+/* logos: the coin's own, or a lettered circle */
+.wl-ico { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; color: #fff; font-size: 10.5px; font-weight: 700; background: var(--panel-2); }
+.wl-ico img, .wl-ico svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+.wl-ico.off { display: none; }
+.wl-last { text-align: right; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-abs, .wl-chg { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl-row.is-up .wl-chg, .wl-row.is-up .wl-abs { color: var(--up); }
+.wl-row.is-down .wl-chg, .wl-row.is-down .wl-abs { color: var(--down); }
+/* the digits that changed with the last tick */
+.wl-dig.up { color: var(--up); }
+.wl-dig.down { color: var(--down); }
+/* flags: a colored tab at the row's left edge; hover shows where to click */
+.wl-flag { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 9px; height: 16px; border: 0; padding: 0; cursor: pointer; background: transparent; }
+.wl-flag::before { content: ""; position: absolute; inset: 0; background: var(--flag, var(--muted)); clip-path: polygon(0 0, 100% 0, 62% 50%, 100% 100%, 0 100%); opacity: 0; transition: opacity 0.12s; }
+.wl-row:hover .wl-flag::before { opacity: 0.35; }
+.wl-row.flagged .wl-flag::before, .wl-flag:hover::before { opacity: 1; }
+.ctx-flags { display: flex; align-items: center; gap: 6px; padding: 6px 10px 8px; font-size: 12px; }
+.ctx-flags .muted { margin-right: 2px; }
+.ctx-flag { width: 16px; height: 16px; border-radius: 4px; border: 0; padding: 0; cursor: pointer; background: var(--flag); }
+.ctx-flag.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--flag); }
+.ctx-flag.none { background: var(--panel-2); color: var(--muted); font-size: 10px; }
+/* sections: a header that folds */
+.wl-row.wl-sec { height: 32px; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); border-bottom: 0; margin-top: 6px; }
+.wl-chev { width: 8px; height: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); justify-self: center; transition: transform 0.12s; }
+.wl-sec.folded .wl-chev { transform: rotate(-45deg); }
+.wl-secname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; }
+.wl-seccount { font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.wl-sec:hover { color: var(--text); }
 .wl-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; width: 20px; height: 20px; border-radius: 4px; background: var(--panel-2); color: var(--muted); font-size: 11px; display: none; padding: 0; }
 .wl-row:hover .wl-x, .al-row:hover .wl-x { display: block; }
 .wl-x:hover { color: var(--down); }
-@keyframes tickUp { from { background: rgba(34, 171, 148, 0.25); } }
-@keyframes tickDown { from { background: rgba(247, 82, 95, 0.25); } }
-.wl-row.tick-up .wl-last { animation: tickUp 0.8s ease-out; }
-.wl-row.tick-down .wl-last { animation: tickDown 0.8s ease-out; }
+.wl-actions { display: inline-flex; gap: 2px; }
+.wl-actions .icon-btn svg { width: 16px; height: 16px; fill: currentColor; stroke: none; vertical-align: middle; }
 .alerts .empty { padding: 4px 12px 12px; color: var(--muted); font-size: 12px; }
 .al-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
 .al-row:hover { background: var(--panel-2); }
@@ -926,7 +954,10 @@ html.phone[data-pview="watchlist"] #alertsSec { display: none; }
 html.phone[data-pview="alerts"] .side > .side-sec:not(#alertsSec) { display: none; }
 html.phone[data-pview="alerts"] #alertsSec { flex: 1; max-height: none; }
 html.phone .wl-row { height: 46px; font-size: 14px; }
+html.phone .wl-row.wl-sec { height: 36px; font-size: 11.5px; }
+html.phone .wl-ico { width: 24px; height: 24px; }
 html.phone .wl-x { display: block; opacity: 0.55; width: 26px; height: 26px; }
+html.phone .wl-row:not(.wl-sec), html.phone .wl-cols { padding-right: 38px; }
 html.phone .side-head { padding: 12px 14px 8px; }
 /* the order book, when opened from More: full screen */
 html.phone .flow-dock { display: none !important; }

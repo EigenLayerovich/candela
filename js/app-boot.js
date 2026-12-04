@@ -244,7 +244,8 @@ $('#flowToggle').addEventListener('click', () => document.documentElement.classL
 if (PREVIEW) {
   toast('Preview: simulated price feed. Download the app for live Binance data. Every tool and indicator works here.', 'info', 9000);
 }
-$('#wlAdd').addEventListener('click', addToWatchlist);
+$('#wlAdd').addEventListener('click', () => addToWatchlist());
+$('#wlMore').addEventListener('click', (e) => { e.stopPropagation(); showWlMoreMenu(e.currentTarget); });
 $('#wlTitle').addEventListener('click', (e) => { e.stopPropagation(); showWatchlistMenu(e.currentTarget); });
 $('#acrossToggle').addEventListener('click', () => { state.showAcross = !state.showAcross; save(); updateAcross(); refreshAcross(acrossGen); });
 // the top bar's "Exchanges" button shows or hides the panel (and opens the side panel if it's closed)

@@ -61,6 +61,9 @@ function futuresInfo(t, chart) {
   return parts.join('   ');
 }
 const isDemo = (sym) => /^DEMO\d*$/.test(sym);
+// a watchlist section header is kept in the list itself, as "###Name"; wlSyms() is the list without them
+const isSection = (x) => typeof x === 'string' && x.startsWith('###');
+const wlSyms = (list = state.watchlist) => list.filter((x) => !isSection(x));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const CMP_COLORS = ['#F5A623', '#E040FB', '#2EC4B6', '#FF7043', '#9C6ADE'];
 const MAX_COMPARES = 5;
@@ -162,7 +165,10 @@ if (!state.capWatchAdded) {
   state.watchlist.unshift(...['CAP:TOTAL', 'CAP:BTC.D'].filter((x) => !state.watchlist.includes(x)));
 }
 if (PREVIEW) state.watchlist = state.watchlist.filter((x) => !/^CAP:/.test(x)); // (the preview has no live data)
-state.wl = { tab: 'all', sort: null, ...state.wl };
+state.wl = { tab: 'all', sort: null, cols: ['last', 'abs', 'chg'], flags: {}, collapsed: {}, logos: true, ...state.wl };
+if (!Array.isArray(state.wl.cols)) state.wl.cols = ['last', 'abs', 'chg'];
+if (!state.wl.flags || typeof state.wl.flags !== 'object') state.wl.flags = {};
+if (!state.wl.collapsed || typeof state.wl.collapsed !== 'object') state.wl.collapsed = {};
 if (!Array.isArray(state.customTfs)) state.customTfs = [];
 state.customTfs = state.customTfs.filter((tf) => MD.ensureTf(tf));
 for (const c of state.charts) {

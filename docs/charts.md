@@ -121,8 +121,18 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 - **Up to 16 charts**: the layout menu has 4×2, 3×3, 4×3 and 4×4 grids.
 - **Several watchlists**: click the watchlist's name for your lists, *New list…*, *Copy this list…*,
   *Rename…* and *Delete*.
-- **Watchlist**: *All / Gainers / Losers* tabs, a 24h volume column, and sorting by any column (click its
-  header; again to reverse; a third time for your own order).
+- **Watchlist**: each row has the symbol's logo, the last price, the 24h change and the change in percent;
+  the digits that changed with the last tick light up green or red. *All / Gainers / Losers / Flagged* tabs,
+  and sorting by any column (click its header; again to reverse; a third time for your own order). The **⋯**
+  button picks the columns (a 24h volume column too) and turns the logos on or off.
+- **Sections**: ⋯ → *Add section…* (or right-click a symbol → *Add section above…*) groups symbols under a
+  header such as *Major crypto* or *Metals*. Click a header to fold it; right-click it to rename it, add a
+  symbol to it or remove it (its symbols stay). Drag a header to move the whole section; sorting sorts
+  within each section.
+- **Flags**: click the left edge of a row to flag it, or right-click it and pick one of seven colors. The
+  *Flagged* tab shows only flagged symbols.
+- **A wider or narrower side panel**: drag its left edge (double-click it for the default width). Columns
+  that don't fit are left out until there's room.
 - **Arrange the watchlist**: drag a symbol up or down (on a phone or tablet, by the ⋮⋮ grip at its left
   edge), or right-click it → *Move to top* / *Move to bottom*. Dragging while the list is sorted keeps the
   order you see and turns sorting off.

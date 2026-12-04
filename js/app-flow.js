@@ -213,7 +213,9 @@ function renderAcross() {
   }
 }
 
-function addToWatchlist() {
+// at: a section ("###Name") to add the symbol to the end of; otherwise it goes at the end of the list
+function addToWatchlist(at) {
+  const sec = typeof at === 'string' && isSection(at) ? at : null;
   openSymbolSearch('', {
     title: 'Add to watchlist',
     exclude: state.watchlist,
@@ -225,7 +227,14 @@ function addToWatchlist() {
           if (!all.includes(s)) { toast(`"${s}" is not a Binance symbol`, 'error'); return; }
         } catch (e) { /* offline: accept */ }
       }
-      state.watchlist.push(s);
+      const i = sec ? state.watchlist.indexOf(sec) : -1;
+      if (i < 0) state.watchlist.push(s);
+      else {
+        let j = i + 1;
+        while (j < state.watchlist.length && !isSection(state.watchlist[j])) j++;
+        state.watchlist.splice(j, 0, s);
+        delete state.wl.collapsed[state.wlIndex + ':' + sec.slice(3)];
+      }
       save(); renderWatchlist(); startTickers();
     },
   });
@@ -239,7 +248,7 @@ async function pollStockQuotes() {
   stockQuoteTimer = null;
   if (PREVIEW || !state.stocks.key) return;
   const alertSyms = priceAlerts().filter((a) => a.active && isStock(a.symbol) && !servedByServer(a)).map((a) => a.symbol);
-  const syms = [...new Set([...state.watchlist.filter(isStock), ...alertSyms, ...paperSyms().filter(isStock)])];
+  const syms = [...new Set([...wlSyms().filter(isStock), ...alertSyms, ...paperSyms().filter(isStock)])];
   if (!syms.length) return;
   const want = stockQuotesPrimed ? syms.filter((x) => MD.marketOpen(x)) : syms; // once at start, then only what trades
   if (want.length) {

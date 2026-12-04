@@ -1,4 +1,11 @@
-## New in 1.40.0
+## New in 1.41.0
+
+- **New watchlist look**: coin logos, *Last*, *Chg* and *Chg%* columns with thousands separators, and the digits that changed light up green or red on every tick. Pick the columns (volume too) with the **⋯** button.
+- **Sections** in the watchlist (*Major crypto*, *Metals*…): fold them, rename them, drag a whole section. ⋯ → *Add section…*
+- **Flags**: click a row's left edge to flag it, right-click for seven colors, and a *Flagged* tab.
+- **Resizable side panel**: drag its left edge; it's a little wider to start with.
+
+## In 1.40.0
 
 - **Bitstamp** added: every Bitstamp spot market (BTC/USD back to 2011, ETH, XRP, SOL… in USD, EUR, USDT and USDC) with every timeframe, live candles, the live order book and trades, watchlist, comparisons, alerts and the *Across exchanges* panel. Works in the web version too. Pick the **Bitstamp** chip in symbol search.
 

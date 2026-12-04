@@ -52,6 +52,9 @@
     </select>
     <button id="brickBtn" class="hbtn small" title="Box size and reversal" hidden>Box…</button>
     <button id="layoutBtn" class="hbtn icon" title="Chart layout and sync"></button>
+    <button id="drawBtn" class="hbtn icon" title="Drawing tools">
+      <svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 7l3 3"/></svg>
+    </button>
     <button id="indBtn" class="hbtn" title="Indicators (/)">
       <svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-9"/><path d="M15 6h5v5"/></svg><span>Indicators</span>
     </button>
@@ -129,7 +132,7 @@
         <div class="side-head"><button id="acrossToggle" class="side-fold" aria-expanded="true"><span id="acrossTitle">Across exchanges</span></button><span id="acrossNote" class="muted small"></span></div>
         <div id="across" class="scroll across"></div>
       </div>
-      <div class="side-sec">
+      <div class="side-sec" id="alertsSec">
         <div class="side-head"><span>Alerts</span><span class="side-acts"><button id="alertLogBtn" class="srv-pill log-pill" title="Alert log: what fired and why">Log</button><button id="serverBtn" class="srv-pill" title="Alert server">This tab only</button></span></div>
         <div id="alertList" class="scroll alerts"></div>
       </div>

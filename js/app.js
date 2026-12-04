@@ -1346,6 +1346,7 @@
   function openSymbol(sym) {
     const targets = state.sync.symbol ? slots : [active];
     for (const s of targets) s.load(sym, s.tf);
+    if (isPhone() && phoneView !== 'chart') setPhoneView('chart'); // a symbol picked from the watchlist: show its chart
   }
 
   function changeTf(tf) {
@@ -5848,6 +5849,59 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   // keep the bar-close countdowns ticking
   setInterval(() => { for (const s of slots) if (s.chart.live) s.chart.invalidate(); }, 1000);
 
+  // ------------------------------------------------------------------ phone layout
+  // On a phone (a narrow screen, or a phone held sideways) the app gets a bottom tab bar: the chart, the
+  // watchlist and the alerts each fill the screen; the less used buttons move under "More".
+  const phoneMQ = window.matchMedia('(max-width: 700px), (max-height: 500px) and (pointer: coarse)');
+  let phoneView = 'chart';
+  function isPhone() { return document.documentElement.classList.contains('phone'); }
+  function setPhoneView(v) {
+    phoneView = v;
+    document.documentElement.dataset.pview = v;
+    document.documentElement.classList.remove('book-open');
+    for (const b of document.querySelectorAll('#phoneTabs .ptab')) b.classList.toggle('on', b.dataset.v === v);
+    if (v !== 'chart') hideMenus();
+  }
+  const SVG = {
+    chart: '<svg viewBox="0 0 24 24"><path d="M6 4v16M12 2v20M18 6v12"/><rect x="4" y="8" width="4" height="7"/><rect x="10" y="6" width="4" height="10"/><rect x="16" y="9" width="4" height="5"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+    market: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 20l2.5-3 2 1.5 2-3.5"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+  };
+  function buildPhoneTabs() {
+    const nav = h('nav', { id: 'phoneTabs', 'aria-label': 'Sections' });
+    for (const [v, label, svg, fn] of [['chart', 'Chart', SVG.chart], ['watchlist', 'Watchlist', SVG.list], ['alerts', 'Alerts', SVG.bell], ['market', 'Market', SVG.market, () => openMarket()], ['more', 'More', SVG.more, openPhoneMore]]) {
+      const b = h('button', { class: 'ptab', 'data-v': v, type: 'button', onclick: fn || (() => setPhoneView(v)) });
+      b.innerHTML = svg + `<span>${label}</span>`;
+      nav.appendChild(b);
+    }
+    document.body.appendChild(nav);
+  }
+  function applyPhone() {
+    const on = phoneMQ.matches;
+    document.documentElement.classList.toggle('phone', on);
+    if (!on) document.documentElement.classList.remove('draw-open');
+    setPhoneView(on ? phoneView : 'chart');
+  }
+  function toggleDrawTools() { document.documentElement.classList.toggle('draw-open'); $('#drawBtn').classList.toggle('active', document.documentElement.classList.contains('draw-open')); }
+  // everything not in the top bar or the tabs
+  function openPhoneMore() {
+    const click = (id) => () => { const b = document.getElementById(id); if (b) b.click(); };
+    const groups = [
+      ['Chart', [['Indicators', click('indBtn')], ['Compare with another symbol', click('compareBtn')], ['Drawing tools', toggleDrawTools], ['Chart layout and sync', () => toggleLayoutMenu()],
+        ['Bar Replay', click('replayBtn')], ['Percent scale', click('pctBtn')], ['Logarithmic scale', click('logBtn')], ['Reset the view', click('autoBtn')], ['Undo', click('undoBtn')], ['Redo', click('redoBtn')]]],
+      ['Trade and analyze', [['Strategy Tester', click('testerBtn')], ['Paper trading', click('tradeBtn')], ...($('#bookBtn').hidden ? [] : [['Order book, trades and liquidations', () => { state.flow.open = true; save(); updateFlow(); document.documentElement.classList.add('book-open'); }]]),
+        ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()]]],
+      ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
+      ['App', [['Chart settings', click('settingsBtn')], ['Light or dark', click('themeBtn')], ['Alert server and notifications', click('serverBtn')]]],
+    ];
+    let m;
+    const body = h('div', { class: 'pm-list' }, groups.map(([title, items]) => h('div', { class: 'pm-group' }, h('div', { class: 'menu-label' }, title),
+      items.map(([label, fn]) => h('button', { class: 'pm-item', type: 'button', onclick: () => { m.close(); setPhoneView('chart'); setTimeout(fn, 0); } }, label)))));
+    m = openModal('More', body, { cls: 'pm-modal' });
+  }
+
   // ------------------------------------------------------------------ boot
   // the web version (served over https, e.g. GitHub Pages): installable, and notifications on phones
   let swReg = null;
@@ -5856,6 +5910,11 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
   }
   buildHeader();
   buildToolbar();
+  buildPhoneTabs();
+  applyPhone();
+  phoneMQ.addEventListener('change', applyPhone);
+  $('#drawBtn').addEventListener('click', toggleDrawTools);
+  $('#flowToggle').addEventListener('click', () => document.documentElement.classList.remove('book-open'));
   if (PREVIEW) {
     toast('Preview: simulated price feed. Download the app for live Binance data. Every tool and indicator works here.', 'info', 9000);
   }

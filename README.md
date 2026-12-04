@@ -81,14 +81,29 @@ With a free Apple ID the app works for **7 days**; then connect the iPhone and p
 charts, drawings and settings are kept). A paid Apple Developer account ($99 a year) makes it last a
 year and allows TestFlight. To update, get the new code (`git pull`) and press Run.
 
-What's different on the phone: the screen is the same app, so turn the phone sideways for more room;
-the top bar and the bottom bar scroll sideways. Exchanges that need the desktop app's server (KuCoin,
+What's different on the phone: the app switches to its phone layout (see *Phone layout* below).
+Exchanges that need the desktop app's server (KuCoin,
 MEXC, HTX…) work, because the iPhone app relays them itself. *Copy image to clipboard* puts the chart on
 the iPhone clipboard for Telegram or any chat; *Save image*, layout files and CSV exports open the share
 sheet (Save Image, Save to Files, a chat). Alerts run while the app is open and show as iPhone
 notifications; iOS pauses apps in the background, so for alerts around the clock keep the Windows or
 Mac app running and send them to your phone (Alerts → Server: Telegram or ntfy). Interactive Brokers
 needs the desktop app.
+
+## Phone layout
+
+On a phone (the iPhone app, or the web version in a phone's browser, upright or sideways) Baizak
+Charts has a layout of its own:
+
+- **Tabs at the bottom**: *Chart*, *Watchlist* and *Alerts* each fill the screen; *Market* opens the
+  screener and the rest of the Market window; *More* has everything else (compare, layout, Bar Replay,
+  scales, undo/redo, Strategy Tester, paper trading, the order book, scripts, chart images, settings).
+- The top bar keeps the symbol, timeframes, chart type, indicators, a new alert and the **pencil**, which
+  shows or hides the drawing tools.
+- Tapping a symbol in the watchlist opens its chart. Rows are taller, easier to tap.
+- Dialogs fill the screen.
+
+Tablets and computers keep the full layout.
 
 ## Web version
 

@@ -1,4 +1,8 @@
-## New in 1.36.0
+## New in 1.37.0
+
+- **Phone layout** (iPhone app and the web version on a phone): tabs at the bottom (Chart, Watchlist, Alerts, Market, More), a compact top bar with a pencil for the drawing tools, full-screen watchlist, alerts and dialogs, taller rows that are easier to tap.
+
+## In 1.36.0
 
 - **Charts open faster**: candles are saved on your device, so a chart you opened before shows at once and only downloads what's new; scrolling back reads saved candles. TOTAL, BTC.D and the other market-cap indices open in under a second after the first time.
 - **More accurate market-cap indices**: coins delisted on Binance (such as XMR) are now priced from exchanges where they still trade, and a coin is only matched to a market whose price agrees (two coins can share a ticker).

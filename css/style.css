@@ -901,3 +901,45 @@ kbd { display: inline-block; font: 600 11px/1 inherit; padding: 3px 6px; border:
 .scale-corner button { min-width: 20px; height: 20px; padding: 0 3px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: 600 11px/1 var(--font); cursor: pointer; }
 .scale-corner button:hover { background: var(--panel-2); color: var(--text); }
 .scale-corner button.on { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- phone layout: bottom tabs; the chart, watchlist and alerts each fill the screen ---------- */
+#phoneTabs, #drawBtn { display: none; }
+html.phone #phoneTabs { display: flex; flex: none; height: 56px; padding-bottom: env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--border); }
+.ptab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; background: transparent; color: var(--muted); font-size: 10.5px; padding: 0; }
+.ptab svg { width: 22px; height: 22px; }
+.ptab.on { color: var(--accent); }
+@media (max-height: 500px) { html.phone #phoneTabs { height: 42px; } html.phone .ptab span { display: none; } }
+/* the top bar keeps the essentials; the rest is under More */
+html.phone .topbar .spacer, html.phone #layoutBtn, html.phone #scriptBtn, html.phone #compareBtn, html.phone #replayBtn, html.phone #testerBtn, html.phone #tradeBtn,
+html.phone #bookBtn, html.phone #acrossBtn, html.phone #marketBtn, html.phone #pctBtn, html.phone #logBtn, html.phone #autoBtn, html.phone #snapBtn, html.phone #undoBtn,
+html.phone #redoBtn, html.phone #settingsBtn, html.phone #themeBtn, html.phone #sideBtn, html.phone .sym-ex { display: none !important; }
+html.phone #drawBtn { display: inline-flex; }
+html.phone .topbar { gap: 2px; padding: 0 4px; }
+html.phone .main { position: relative; }
+/* drawing tools when asked for */
+html.phone .toolbar { display: none; }
+html.phone.draw-open .toolbar { display: flex; position: absolute; left: 0; top: 0; bottom: 0; z-index: 30; overflow-y: auto; box-shadow: var(--shadow); }
+/* the watchlist and the alerts: full screen */
+html.phone .side { display: none !important; }
+html.phone[data-pview="watchlist"] .side, html.phone[data-pview="alerts"] .side { display: flex !important; position: absolute; inset: 0; width: auto; z-index: 25; border-left: 0; }
+html.phone[data-pview="watchlist"] #alertsSec { display: none; }
+html.phone[data-pview="alerts"] .side > .side-sec:not(#alertsSec) { display: none; }
+html.phone[data-pview="alerts"] #alertsSec { flex: 1; max-height: none; }
+html.phone .wl-row { height: 46px; font-size: 14px; }
+html.phone .wl-x { display: block; opacity: 0.55; width: 26px; height: 26px; }
+html.phone .side-head { padding: 12px 14px 8px; }
+/* the order book, when opened from More: full screen */
+html.phone .flow-dock { display: none !important; }
+html.phone.book-open .flow-dock:not(.hidden) { display: flex !important; position: absolute; inset: 0; width: auto; z-index: 26; }
+/* dialogs and menus: full screen */
+html.phone .backdrop { padding: 0; place-items: stretch; }
+html.phone .modal, html.phone .modal.wide, html.phone .modal.xwide, html.phone .modal.mk-modal { width: 100% !important; max-width: 100vw !important; min-width: 0; height: 100%; max-height: none; border-radius: 0; border: 0; }
+html.phone .modal-body { overflow-x: auto; min-width: 0; }
+html.phone .modal-foot { flex-wrap: wrap; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+html.phone #layoutMenu { top: 52px !important; left: 8px !important; right: 8px; width: auto; max-height: calc(100% - 120px); overflow-y: auto; }
+html.phone .hbtn, html.phone .tf { min-height: 34px; }
+/* the More list */
+.pm-list { display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; }
+.pm-group { display: flex; flex-direction: column; }
+.pm-item { text-align: left; border: 0; border-bottom: 1px solid var(--border); background: transparent; padding: 13px 4px; font-size: 15px; }
+.pm-item:active { background: var(--panel-2); }

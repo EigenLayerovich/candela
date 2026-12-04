@@ -61,46 +61,57 @@
     const lists = {};
     let binance = null;
     // where each coin trades is remembered for a week (only the ranking and supply change often)
-    const saved = mem.pairs || store.get('baizak.capPairs');
+    const saved = mem.pairs || store.get('baizak.capPairs4');
     const known = saved && Date.now() - saved.at < 7 * DAY ? saved.map : {};
     const found = {};
-    const find = async (sym) => {
+    // a market for the coin whose price agrees with CoinGecko's (two coins can share a ticker: LIT is Lighter
+    // on CoinGecko but was Litentry on Binance)
+    const near = (px, ref) => !(ref > 0) || (px > 0 && Math.abs(px / ref - 1) < 0.3);
+    const find = async (sym, ref) => {
       if (sym in known) return known[sym];
-      if (!binance) { try { binance = new Set(await MD.allSymbols()); } catch (e) { binance = new Set(); } }
-      for (const q of ['USDT', 'USDC', 'FDUSD']) if (binance && binance.has(sym + q) && !MD.isBStock(sym + q)) return sym + q;
+      if (!binance) binance = MD.liveSymbols().catch(() => new Map()); // (not delisted ones; loaded once, shared)
+      const live = await binance;
+      for (const q of ['USDT', 'USDC', 'FDUSD']) if (live.has(sym + q) && !MD.isBStock(sym + q) && near(live.get(sym + q), ref)) return sym + q;
       for (const v of VENUES) {
-        if (!(v in lists)) { try { lists[v] = await MD.exPairs(v); } catch (e) { lists[v] = null; } }
-        const l = lists[v];
+        if (!(v in lists)) lists[v] = MD.exPairs(v).catch(() => null);
+        const l = await lists[v];
         if (!l) continue;
         const hit = ['USDT', 'USD', 'USDC'].map((q) => l.find((p) => p.base === sym && p.quote === q && !p.cls)).find(Boolean);
-        if (hit) return hit.id;
+        if (!hit) continue;
+        let px = null;
+        try { px = (await MD.ticker(hit.id)).c; } catch (e) { px = null; }
+        if (px === null || near(px, ref)) return hit.id;
       }
       return null;
     };
-    const finder = async (sym) => (found[sym] = await find(sym));
-    finder.save = () => { mem.pairs = { at: saved && known === saved.map ? saved.at : Date.now(), map: { ...known, ...found } }; store.set('baizak.capPairs', mem.pairs); };
+    const finder = async (sym, ref) => (found[sym] = await find(sym, ref));
+    finder.save = () => { mem.pairs = { at: saved && known === saved.map ? saved.at : Date.now(), map: { ...known, ...found } }; store.set('baizak.capPairs4', mem.pairs); };
     return finder;
   }
   let membersP = null;
   function members() {
-    const cached = mem.members || store.get('baizak.capMembers');
+    const cached = mem.members || store.get('baizak.capMembers4');
     if (cached && Date.now() - cached.at < 6 * HOUR) return Promise.resolve(cached.list);
     if (membersP) return membersP;
     membersP = (async () => {
       const ranked = await rankedCoins(), find = await pairFinder(), list = [], seen = new Set();
+      // candidates in order (one per ticker), their markets looked up several at a time
+      const cands = [];
       for (const c of ranked) {
-        if (list.length >= N) break;
         if (seen.has(c.sym) || NOT_COINS.test(c.name) || !/^[A-Z0-9]{1,15}$/.test(c.sym)) continue;
-        const stable = STABLE.test(c.sym.toLowerCase());
-        const pair = c.sym === 'USDT' ? null : await find(c.sym);
-        if (!pair && c.sym !== 'USDT') continue; // not on an exchange we know: TradingView's screener wouldn't have it either
         seen.add(c.sym);
-        list.push({ ...c, rank: list.length + 1, pair, stable });
+        cands.push(c);
+        if (cands.length >= N + 60) break;
       }
+      const pairs = await pool(cands, 8, (c) => (c.sym === 'USDT' ? null : find(c.sym, c.price)));
+      cands.forEach((c, i) => {
+        if (list.length >= N || (!pairs[i] && c.sym !== 'USDT')) return; // not on an exchange we know: TradingView's screener wouldn't have it either
+        list.push({ ...c, rank: list.length + 1, pair: pairs[i], stable: STABLE.test(c.sym.toLowerCase()) });
+      });
       if (list.length < 20) throw Object.assign(new Error('Could not build the list of coins'), { fatal: true });
       find.save();
       mem.members = { at: Date.now(), list };
-      store.set('baizak.capMembers', mem.members);
+      store.set('baizak.capMembers4', mem.members);
       return list;
     })().finally(() => { membersP = null; });
     return membersP;
@@ -131,7 +142,8 @@
   function barsOf(pair, tf, end) {
     const k = `${pair}|${tf}|${end || ''}`, hit = barCache.get(k);
     if (hit && (end || Date.now() - hit.at < 60e3)) return hit.p;
-    const p = MD.history(pair, tf, { limit: 1000, endTime: end, priority: 'background' }).catch(() => null);
+    // saved candles (up to the previous candle) are fine: the live value comes from current prices
+    const p = MD.history(pair, tf, { limit: 1000, endTime: end, priority: 'background', staleOk: !end }).catch(() => null);
     barCache.set(k, { at: Date.now(), p });
     if (barCache.size > 3000) barCache.delete(barCache.keys().next().value);
     return p;

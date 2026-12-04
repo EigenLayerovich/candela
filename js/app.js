@@ -4538,6 +4538,10 @@ mark cross(dir, 0) and dir < 0 "Short" above color red
     zone.value = state.timeZone || 'local';
     zone.addEventListener('change', () => setTimeZone(zone.value));
     form.appendChild(h('label', {}, h('span', {}, 'Time zone'), zone));
+    // candles saved on this device, so charts open at once (they refill by themselves)
+    form.appendChild(h('div', { class: 'list-group' }, 'Data'));
+    form.appendChild(h('label', {}, h('span', {}, 'Candles saved on this device'),
+      h('button', { class: 'btn small-btn', onclick: async () => { await MD.clearCandleCache(); toast('Saved candles cleared: charts download their history again.', 'info', 3000); } }, 'Clear')));
     let ok = false;
     const m = openModal('Chart settings', form, {
       footer: [h('button', { class: 'btn ghost', onclick: () => { state.look = {}; applyLook(); save(); m.close(); ok = true; openChartSettings(); } }, 'Defaults'), h('span', { class: 'spacer' }),

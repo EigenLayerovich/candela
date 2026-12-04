@@ -474,6 +474,15 @@ username for the same account avoids that. TWS works instead of IB Gateway too (
 - Themes: Dark, Ocean (dark blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige), in Chart settings, where *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. Snapshots of the whole layout (camera button): *Copy image to clipboard* (Alt+S) to paste straight into Telegram or any chat, or *Save image* (Alt+Shift+S) as a PNG file. Everything is persisted in your browser.
 - Offline fallback: if Binance is unreachable it switches to a simulated demo feed.
 
+## Faster charts: candles saved on the device
+
+Every chart's candles are saved on your device (in the browser's storage; in the apps, with your other
+data). A chart you opened before shows at once: only the candles since then are downloaded, and
+scrolling back reads saved candles first. The market-cap indices (TOTAL, BTC.D…) benefit most: their
+125 coins load from the device and the newest values come from live prices. Up to 10,000 candles per
+symbol and timeframe are kept, for the 800 charts used most recently. *Chart settings → Candles saved on
+this device → Clear* empties it.
+
 ## Custom timeframes
 
 Open the **⋯** timeframe menu → *Custom…*, or just type a number on the chart (`2` → `2D` → Enter).

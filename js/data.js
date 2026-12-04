@@ -56,6 +56,14 @@
     return symbolCache;
   }
 
+  // markets trading now, with their last price (the price list above also has delisted ones)
+  let liveCache = null;
+  async function liveSymbols() {
+    if (liveCache && Date.now() - liveCache.at < 3600e3) return liveCache.set;
+    const rows = await getJSON('/api/v3/ticker/24hr?type=MINI'), since = Date.now() - 2 * 86400e3;
+    liveCache = { at: Date.now(), set: new Map(rows.filter((r) => +r.closeTime > since && +r.quoteVolume > 0).map((r) => [r.symbol, +r.lastPrice])) }; // symbol -> last price
+    return liveCache.set;
+  }
   async function tickers24(symbols) {
     if (!symbols.length) return [];
     const rows = await getJSON(`/api/v3/ticker/24hr?type=MINI&symbols=${encodeURIComponent(JSON.stringify(symbols))}`);
@@ -527,10 +535,146 @@
   // the longest a tf candle can be, in src candles (months have up to 31 days)
   const perBucket = (tf, src) => Math.ceil((parseTf(tf).unit === 'M' ? parseTf(tf).n * 31 * DAY : TF[tf]) / TF[src]);
 
+  // ---------- candles kept on this device (IndexedDB) ----------
+  // A chart opened before shows at once: only the candles since then are fetched (the last saved one again,
+  // as it may have been still open). Scrolling back reads saved candles first. Per symbol and timeframe,
+  // the newest 10,000 candles are kept, for the 800 most recently used; older ones are dropped.
+  const store = (() => {
+    const ok = typeof indexedDB !== 'undefined' && typeof window !== 'undefined' && window.document && !window.CANDELA_PREVIEW;
+    const MAX_BARS = 10000, MAX_KEYS = 800, mem = new Map(), timers = new Map();
+    let dbp = null, writes = 0;
+    const open = () => dbp || (dbp = new Promise((res) => {
+      try {
+        const r = indexedDB.open('baizak-candles', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('bars', { keyPath: 'k' }); r.result.createObjectStore('meta', { keyPath: 'k' }); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = r.onblocked = () => res(null);
+      } catch (e) { res(null); }
+    }));
+    const req = (r) => new Promise((res) => { r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+    const pack = (bars) => bars.map((b) => (b.bv >= 0 ? [b.t, b.o, b.h, b.l, b.c, b.v, b.bv] : [b.t, b.o, b.h, b.l, b.c, b.v]));
+    const unpack = (rows) => rows.map((r) => (r.length > 6 ? { t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5], bv: r[6] } : { t: r[0], o: r[1], h: r[2], l: r[3], c: r[4], v: r[5] }));
+    async function get(k) {
+      if (mem.has(k)) return mem.get(k);
+      const db = await open();
+      if (!db) return null;
+      let v = null;
+      try { v = await req(db.transaction('bars').objectStore('bars').get(k)); } catch (e) { v = null; }
+      const e = v && Array.isArray(v.b) ? { bars: unpack(v.b), start: !!v.start } : null;
+      if (e) mem.set(k, e);
+      return e;
+    }
+    function put(k, e) {
+      if (e.bars.length > MAX_BARS) { e.bars = e.bars.slice(-MAX_BARS); e.start = false; }
+      mem.set(k, e);
+      if (mem.size > 200) mem.delete(mem.keys().next().value);
+      clearTimeout(timers.get(k));
+      timers.set(k, setTimeout(async () => {
+        timers.delete(k);
+        const db = await open();
+        if (!db) return;
+        try {
+          const tx = db.transaction(['bars', 'meta'], 'readwrite');
+          tx.objectStore('bars').put({ k, b: pack(e.bars), start: e.start });
+          tx.objectStore('meta').put({ k, at: Date.now() });
+        } catch (err) { /* full or closed: the chart works without it */ }
+        if (++writes % 40 === 0) prune(db);
+      }, 1500));
+    }
+    async function prune(db) {
+      try {
+        const all = await req(db.transaction('meta').objectStore('meta').getAll());
+        if (!all || all.length <= MAX_KEYS) return;
+        all.sort((a, b) => a.at - b.at);
+        const tx = db.transaction(['bars', 'meta'], 'readwrite');
+        for (const m of all.slice(0, all.length - MAX_KEYS)) { tx.objectStore('bars').delete(m.k); tx.objectStore('meta').delete(m.k); }
+      } catch (e) { /* next time */ }
+    }
+    async function clear() { mem.clear(); const db = await open(); if (!db) return; try { const tx = db.transaction(['bars', 'meta'], 'readwrite'); tx.objectStore('bars').clear(); tx.objectStore('meta').clear(); } catch (e) { /* ignore */ } }
+    return { ok, get, put, clear };
+  })();
+  // computed series (market-cap indices: their coins are saved instead), demo data and imported files aren't saved
+  const cacheable = (sym) => !/^(CAP:|CSV:|DEMO)/.test(sym || '');
+  const merge = (a, b) => {
+    const m = new Map();
+    for (const x of a) m.set(x.t, x);
+    for (const x of b) m.set(x.t, x);
+    return [...m.values()].sort((x, y) => x.t - y.t);
+  };
+  const pending = new Map();
+  async function cachedHistory(source, sym, tf, opts = {}) {
+    if (!store.ok || !cacheable(sym)) return source.history(sym, tf, opts);
+    const k = sym + '|' + tf, limit = opts.limit || 1000, ms = TF[tf] || 60e3;
+    if (!opts.endTime && opts.staleOk) {
+      // good enough as saved (up to the previous candle): use it now, refresh for next time in the background
+      const e = await store.get(k);
+      if (e && e.bars.length && (e.start || e.bars.length >= Math.min(limit, 50)) && e.bars[e.bars.length - 1].t >= bucketOf(Date.now(), tf) - ms) {
+        if (!pending.has(k)) { const p = latest(source, sym, tf, { ...opts, staleOk: false }, k, limit, ms).catch(() => e.bars).finally(() => pending.delete(k)); pending.set(k, p); }
+        return e.bars.slice(-limit);
+      }
+    }
+    if (!opts.endTime) {
+      // one refresh at a time per chart (several parts of the app ask at once)
+      if (pending.has(k)) { const r = await pending.get(k); return r.slice(-limit); }
+      const p = latest(source, sym, tf, opts, k, limit, ms).finally(() => pending.delete(k));
+      pending.set(k, p);
+      return (await p).slice(-limit);
+    }
+    const e = await store.get(k);
+    if (e && e.bars.length && opts.endTime >= e.bars[0].t) {
+      let older = e.bars.filter((b) => b.t <= opts.endTime);
+      if (older.length < limit && !e.start) {
+        const got = await source.history(sym, tf, { ...opts, endTime: e.bars[0].t - 1, limit: limit - older.length });
+        if (!got.length) e.start = true; // nothing older: the market's first candle is saved
+        e.bars = merge(got, e.bars);
+        store.put(k, e);
+        older = e.bars.filter((b) => b.t <= opts.endTime);
+      }
+      return older.slice(-limit);
+    }
+    const got = await source.history(sym, tf, opts);
+    // right before what's saved: keep it too
+    if (e && e.bars.length && got.length && got[got.length - 1].t >= e.bars[0].t - ms * 1.5) { e.bars = merge(got, e.bars); store.put(k, e); }
+    return got;
+  }
+  async function latest(source, sym, tf, opts, k, limit, ms) {
+    const e = await store.get(k);
+    if (e && e.bars.length) {
+      const last = e.bars[e.bars.length - 1].t, gap = Math.ceil((Date.now() - last) / ms) + 2;
+      if (gap <= 1000) {
+        let got = null;
+        try { got = await source.history(sym, tf, { ...opts, limit: gap, endTime: undefined }); } catch (err) { got = null; }
+        if (got && got.length && got[0].t <= last) {
+          e.bars = merge(e.bars, got);
+          // saved fewer than wanted (an earlier, smaller request): fetch the older part once
+          if (e.bars.length < limit && !e.start) {
+            try {
+              const older = await source.history(sym, tf, { ...opts, limit: limit - e.bars.length, endTime: e.bars[0].t - 1 });
+              if (!older.length) e.start = true;
+              e.bars = merge(older, e.bars);
+            } catch (err) { /* what we have */ }
+          }
+          store.put(k, e);
+          return e.bars;
+        }
+        if (!got) return e.bars; // offline: show what's saved
+      }
+    }
+    const fresh = await source.history(sym, tf, opts);
+    if (fresh.length) {
+      // still connected to what's saved: keep the older part
+      const keep = e && e.bars.length && fresh[0].t <= e.bars[e.bars.length - 1].t + ms;
+      // far fewer candles than asked for: the market is young, this is all its history
+      const young = fresh.length < Math.min(limit, 300);
+      store.put(k, { bars: keep ? merge(e.bars, fresh) : fresh, start: young || (keep ? e.start : false) });
+    }
+    return fresh;
+  }
+
   async function history(sym, tf, opts = {}) {
     const source = sourceOf(sym);
     if (!ensureTf(tf)) throw Object.assign(new Error(`Unknown timeframe ${tf}`), { fatal: true });
-    if (isNative(sym, tf)) return source.history(sym, tf, opts);
+    if (isNative(sym, tf)) return cachedHistory(source, sym, tf, opts);
     const src = buildFrom(sym, tf);
     if (!src) throw Object.assign(new Error(`${tfLabel(tf)} isn't available for this symbol`), { fatal: true, badTf: true });
     const { limit = 1000, endTime } = opts;
@@ -538,7 +682,7 @@
     // fetch the smaller candles, a page at a time (sources return at most 1000–10000 per request)
     let bars = [], end = endTime;
     for (let k = 0; k < 8 && bars.length < want; k++) {
-      const chunk = await source.history(sym, src, { ...opts, limit: want - bars.length, endTime: end });
+      const chunk = await cachedHistory(source, sym, src, { ...opts, limit: want - bars.length, endTime: end });
       const older = bars.length ? chunk.filter((b) => b.t < bars[0].t) : chunk;
       if (!older.length) break;
       bars = older.concat(bars);
@@ -566,7 +710,7 @@
       if (mine.length) onBar(resample(mine, tf)[0]);
     };
     const go = () => { if (!stopped) stop = source.stream(sym, src, add, onStatus); };
-    source.history(sym, src, { limit: perBucket(tf, src) + 1, priority: 'live' }).then((seed) => {
+    cachedHistory(source, sym, src, { limit: perBucket(tf, src) + 1, priority: 'live' }).then((seed) => {
       if (stopped) return;
       for (const b of seed) parts.set(b.t, b);
       go();
@@ -582,8 +726,8 @@
   }
 
   window.MarketData = {
-    TF, klines, allSymbols, tickers24, klineStream, tickerStream, demoBars, demoStream, parseCSV,
-    history, stream, supportsTf, nearestTf, registerSource, isNative,
+    TF, klines, allSymbols, liveSymbols, tickers24, klineStream, tickerStream, demoBars, demoStream, parseCSV,
+    history, stream, supportsTf, nearestTf, registerSource, isNative, clearCandleCache: () => store.clear(),
     parseTf, ensureTf, normalizeTf, tfLabel, bucketOf, resample, nests,
     isStock, isForex, parseStock, stockLabel, stockMeta: (sym) => td.meta[sym] || null, stockConfig, stockUsage,
     stockQuotes, searchStocks, checkStockKey, marketOpen, pollPeriod, onStockUsage: (fn) => { td.onUsage = fn; }, STOCK_TF: TD_TF,

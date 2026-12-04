@@ -1,4 +1,9 @@
-## New in 1.35.1
+## New in 1.36.0
+
+- **Charts open faster**: candles are saved on your device, so a chart you opened before shows at once and only downloads what's new; scrolling back reads saved candles. TOTAL, BTC.D and the other market-cap indices open in under a second after the first time.
+- **More accurate market-cap indices**: coins delisted on Binance (such as XMR) are now priced from exchanges where they still trade, and a coin is only matched to a market whose price agrees (two coins can share a ticker).
+
+## In 1.35.1
 
 - **TOTAL and BTC.D in the watchlist**: added at the top (once; remove them like any symbol if you don't want them).
 - **Exchanges button** in the top bar shows or hides the "across exchanges" panel.

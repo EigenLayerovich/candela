@@ -764,7 +764,7 @@ function openFibLevels(slot, d) {
 // ---- keyboard shortcuts (?)
 function openShortcuts() {
   const rows = [
-    ['Chart', [['Symbol search', 'start typing a ticker'], ['Timeframe', 'type a number, e.g. 4 then H'], ['Indicators', '/'], ['Reset view', 'Alt+R or double-click the time axis'], ['Undo / redo', 'Ctrl+Z / Ctrl+Y'], ['Focus chart N', 'Alt+1 … Alt+9'], ['Copy chart image (to paste in a chat)', 'Alt+S'], ['Save chart image', 'Alt+Shift+S'], ['This list', '?']]],
+    ['Chart', [['Symbol search', 'start typing a ticker'], ['Timeframe', 'type a number, e.g. 4 then H'], ['Indicators', '/'], ['Reset view', 'Alt+R or double-click the time axis'], ['Undo / redo', 'Ctrl+Z / Ctrl+Y'], ['Focus chart N', 'Alt+1 … Alt+9'], ['Flag / unflag the chart\'s symbol', 'Alt+Enter'], ['Copy chart image (to paste in a chat)', 'Alt+S'], ['Save chart image', 'Alt+Shift+S'], ['This list', '?']]],
     ['Drawing', [['Trend line', 'Alt+T'], ['Horizontal line / ray', 'Alt+H / Alt+J'], ['Vertical line / cross line', 'Alt+V / Alt+C'], ['Fib retracement', 'Alt+F'], ['Rectangle', 'Alt+Shift+R'], ['Keep a line horizontal, vertical or 45°', 'hold Shift while drawing'], ['Measure', 'Shift + click, or Alt+M'], ['Finish a path', 'double-click or Enter'], ['Delete selected', 'Del'], ['Cancel', 'Esc']]],
     ['Alerts and trading', [['New alert', 'Alt+A'], ['Alert or order at a price', 'right-click the chart'], ['Move an alert, order, stop or target', 'drag its line'], ['Bar Replay: next candle', 'Shift+→']]],
   ];

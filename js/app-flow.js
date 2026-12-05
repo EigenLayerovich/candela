@@ -213,9 +213,10 @@ function renderAcross() {
   }
 }
 
-// at: a section ("###Name") to add the symbol to the end of; otherwise it goes at the end of the list
+// at: a section ("###Name") to add the symbol to the end of, or a symbol to add it after; otherwise it goes at
+// the end of the list
 function addToWatchlist(at) {
-  const sec = typeof at === 'string' && isSection(at) ? at : null;
+  const sec = typeof at === 'string' && isSection(at) ? at : null, after = typeof at === 'string' && !sec ? at : null;
   openSymbolSearch('', {
     title: 'Add to watchlist',
     exclude: state.watchlist,
@@ -227,8 +228,9 @@ function addToWatchlist(at) {
           if (!all.includes(s)) { toast(`"${s}" is not a Binance symbol`, 'error'); return; }
         } catch (e) { /* offline: accept */ }
       }
-      const i = sec ? state.watchlist.indexOf(sec) : -1;
-      if (i < 0) state.watchlist.push(s);
+      const i = sec ? state.watchlist.indexOf(sec) : -1, k = after ? state.watchlist.indexOf(after) : -1;
+      if (k >= 0) state.watchlist.splice(k + 1, 0, s);
+      else if (i < 0) state.watchlist.push(s);
       else {
         let j = i + 1;
         while (j < state.watchlist.length && !isSection(state.watchlist[j])) j++;

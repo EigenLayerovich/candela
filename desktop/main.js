@@ -166,7 +166,7 @@ function fail(e) {
 function createWindow(show) {
   const b = prefs.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow({
-    ...b, minWidth: 720, minHeight: 480, show: false, title: 'Baizak Charts', backgroundColor: '#0F1218',
+    ...b, minWidth: 720, minHeight: 480, show: false, title: 'Baizak Charts', backgroundColor: '#000000',
     icon: MAC ? undefined : icon('icon-256.png'), autoHideMenuBar: true, // (a Mac app's icon comes from its bundle)
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

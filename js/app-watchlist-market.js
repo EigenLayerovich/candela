@@ -270,7 +270,8 @@ function renderWatchlist() {
         onpointerdown: (e) => e.stopPropagation(),
         onclick: (e) => { e.stopPropagation(); setFlag(sym, flag ? null : state.wl.lastFlag || 'red'); } }),
       h('span', { class: 'wl-sym', title: isIB(sym) ? `${bare(sym)} on Interactive Brokers` : isStock(sym) ? `${bare(sym)} (${MD.isForex(sym) ? 'forex' : 'stock'}, Twelve Data)` : MD.isBStock(sym) ? `${bare(sym)}: Binance bStock tracking ${MD.bStockTicker(sym)}` : exOf(sym) ? `${bare(sym)} on ${exOf(sym).name}` : `${sym} on Binance` },
-        wlIcon(sym), h('span', { class: 'wl-name' }, bare(sym)), exOf(sym) && !(isCap(sym) && state.wl.logos) ? h('i', { class: 'ex-tag' + (isIB(sym) ? ' ib' : '') }, exOf(sym).tag) : null),
+        wlIcon(sym), h('span', { class: 'wl-name' }, bare(sym)), exOf(sym) && !(isCap(sym) && state.wl.logos) ? h('i', { class: 'ex-tag' + (isIB(sym) ? ' ib' : '') }, exOf(sym).tag) : null,
+        state.notes[sym] ? h('button', { class: 'wl-note', title: state.notes[sym], 'aria-label': 'Note: ' + state.notes[sym], onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); editNote(sym); } }) : null),
       ...wlCols().map((k) => wlCell(sym, k, q)),
       h('button', { class: 'wl-x', title: 'Remove', onclick: (e) => {
         e.stopPropagation();
@@ -423,25 +424,80 @@ function moveInWatchlist(sym, where) {
   if (state.wl.sort) state.wl.sort = null;
   save(); renderWatchlist();
 }
+// right-click a symbol: flags, other watchlists, compare, a note, sections, add a symbol, arrange, remove
+const MI = {
+  flag: '<path d="M6 21V4M6 4h11l-2.5 4L17 12H6"/>',
+  list: '<path d="M4 6h11M4 11h11M4 16h7"/><path d="M18 14v6M15 17h6"/>',
+  compare: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>',
+  note: '<path d="M5 4h10l4 4v12H5z"/><path d="M8 12h8M8 16h5"/>',
+  section: '<path d="M4 6h16M4 12h16M4 18h16" stroke-dasharray="3 2.2"/>',
+  add: '<path d="M12 5v14M5 12h14"/>',
+  open: '<path d="M4 18l5-6 4 3 7-9"/>',
+  up: '<path d="M12 19V6M6 11l6-6 6 6"/>',
+  down: '<path d="M12 5v13M6 13l6 6 6-6"/>',
+  trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',
+};
+const menuIcon = (k) => { const s = h('span', { class: 'ctx-ico', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24">${MI[k]}</svg>`; return s; };
 function showWlRowMenu(sym, e) {
-  const menu = $('#ctxMenu');
+  const menu = $('#ctxMenu'), name = bare(sym);
   menu.innerHTML = '';
-  const item = (label, fn, cls = '') => menu.appendChild(h('button', { class: 'ctx-item ' + cls, onclick: () => { hideMenus(); fn(); } }, label));
-  const i = state.watchlist.indexOf(sym);
-  item('Open ' + bare(sym), () => openSymbol(sym));
-  const flags = h('div', { class: 'ctx-flags' }, h('span', { class: 'muted' }, 'Flag'),
-    Object.entries(WL_FLAGS).map(([k, c]) => h('button', { class: 'ctx-flag' + (state.wl.flags[sym] === k ? ' on' : ''), title: k, style: `--flag: ${c}`, onclick: () => { hideMenus(); setFlag(sym, k); } })),
-    state.wl.flags[sym] ? h('button', { class: 'ctx-flag none', title: 'No flag', onclick: () => { hideMenus(); setFlag(sym, null); } }, '✕') : null);
-  menu.appendChild(flags);
-  item('Add section above…', () => addWlSection(sym));
-  if (i > 0 || state.wl.sort) item('Move to top', () => moveInWatchlist(sym, 'top'));
-  if (i < state.watchlist.length - 1 || state.wl.sort) item('Move to bottom', () => moveInWatchlist(sym, 'bottom'));
-  menu.appendChild(h('div', { class: 'ctx-sep' }));
-  item('Remove from watchlist', () => { state.watchlist = state.watchlist.filter((s) => s !== sym); save(); renderWatchlist(); startTickers(); }, 'danger');
-  menu.classList.remove('hidden');
-  const r = menu.getBoundingClientRect();
-  menu.style.left = Math.min(e.clientX, window.innerWidth - r.width - 8) + 'px';
-  menu.style.top = Math.min(e.clientY, window.innerHeight - r.height - 8) + 'px';
+  const item = (icon, label, fn, { cls = '', keys = '' } = {}) => menu.appendChild(h('button', { class: 'ctx-item with-ico ' + cls, onclick: () => { hideMenus(); fn(); } },
+    menuIcon(icon), h('span', { class: 'ctx-label' }, label), keys ? h('span', { class: 'ctx-keys muted' }, keys) : null));
+  const sep = () => menu.appendChild(h('div', { class: 'ctx-sep' }));
+  const flag = state.wl.flags[sym], i = state.watchlist.indexOf(sym);
+  item('open', 'Open ' + name, () => openSymbol(sym));
+  sep();
+  item('flag', `${flag ? 'Unflag' : 'Flag'} ${name}`, () => setFlag(sym, flag ? null : state.wl.lastFlag || 'red'), { keys: 'Alt+Enter' });
+  menu.appendChild(h('div', { class: 'ctx-flags' }, Object.entries(WL_FLAGS).map(([k, c]) => h('button', { class: 'ctx-flag' + (flag === k ? ' on' : ''), title: `${k[0].toUpperCase() + k.slice(1)} flag`, style: `--flag: ${c}`, onclick: () => { hideMenus(); setFlag(sym, flag === k ? null : k); } }))));
+  if (wlSyms().some((x) => state.wl.flags[x])) item('flag', 'Unflag all symbols', () => { for (const x of wlSyms()) delete state.wl.flags[x]; save(); renderWatchlist(); });
+  sep();
+  // another watchlist: a submenu with your other lists (✓ where it's in already) and a new list
+  const sub = h('div', { class: 'ctx ctx-sub' });
+  state.watchlists.forEach((w, k) => {
+    if (k === state.wlIndex) return;
+    const has = w.list.includes(sym);
+    sub.appendChild(h('button', { class: 'ctx-item', disabled: has ? '' : null, onclick: () => { hideMenus(); if (!has) { w.list.push(sym); save(); toast(`${name} added to "${w.name}".`, 'info', 2500); } } }, (has ? '✓ ' : ' ') + w.name));
+  });
+  sub.appendChild(h('button', { class: 'ctx-item', onclick: async () => {
+    hideMenus();
+    const nm = await askText('New watchlist', '', 'e.g. "Majors", "Hyperliquid", "Stocks"');
+    if (!nm) return;
+    state.watchlists[state.wlIndex].list = state.watchlist;
+    state.watchlists.push({ name: nm.slice(0, 40), list: [sym] });
+    save(); toast(`New list "${nm.slice(0, 40)}" with ${name}. Switch lists by clicking the watchlist's name.`, 'info', 3500);
+  } }, ' New list…'));
+  const subWrap = h('div', { class: 'ctx-subwrap' },
+    h('button', { class: 'ctx-item with-ico has-sub', onclick: (ev) => { ev.stopPropagation(); subWrap.classList.toggle('open'); placeSub(); } }, menuIcon('list'), h('span', { class: 'ctx-label' }, `Add ${name} to watchlist`), h('span', { class: 'ctx-arrow', 'aria-hidden': 'true' }, '›')),
+    sub);
+  const placeSub = () => { const r = menu.getBoundingClientRect(); subWrap.classList.toggle('left', r.right + 220 > window.innerWidth); };
+  subWrap.addEventListener('mouseenter', placeSub);
+  menu.appendChild(subWrap);
+  if (active && active.symbol !== sym && !(active.cfg.compares || []).some((c) => c.symbol === sym)) item('compare', `Add ${name} to compare`, () => { active.addCompare(sym); toast(`${name} added to the chart for comparison.`, 'info', 2500); });
+  item('note', state.notes[sym] ? `Edit note for ${name}` : `Add note for ${name}`, () => editNote(sym));
+  sep();
+  item('section', 'Add section', () => addWlSection(sym));
+  item('add', 'Add symbol', () => addToWatchlist(sym));
+  sep();
+  if (i > 0 || state.wl.sort) item('up', 'Move to top', () => moveInWatchlist(sym, 'top'));
+  if (i < state.watchlist.length - 1 || state.wl.sort) item('down', 'Move to bottom', () => moveInWatchlist(sym, 'bottom'));
+  item('trash', 'Remove from watchlist', () => { state.watchlist = state.watchlist.filter((s) => s !== sym); save(); renderWatchlist(); startTickers(); }, { cls: 'danger' });
+  placeMenu(menu, e);
+}
+// a note on a symbol: shown as a small icon in the watchlist (hover it to read, click to edit)
+function editNote(sym) {
+  const ta = h('textarea', { class: 'search note-text', rows: 6, maxlength: 2000, placeholder: 'Levels to watch, why you hold it, news to check…' });
+  ta.value = state.notes[sym] || '';
+  let m;
+  const done = (text) => {
+    if (text) state.notes[sym] = text.slice(0, 2000); else delete state.notes[sym];
+    save(); m.close(); renderWatchlist();
+  };
+  m = openModal(`Note for ${bare(sym)}`, ta, {
+    footer: [state.notes[sym] ? h('button', { class: 'btn ghost danger', onclick: () => done('') }, 'Delete note') : null, h('span', { class: 'spacer' }),
+      h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => done(ta.value.trim()) }, 'Save')],
+  });
+  ta.focus();
+  ta.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) done(ta.value.trim()); });
 }
 function updateQuote(sym, c, o, vq) {
   const prev = quotes[sym];

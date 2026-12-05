@@ -88,7 +88,7 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 - **Watchlist** with live prices and 24h change.
 - **CSV import** for anything else: Date, Open, High, Low, Close, Volume (Yahoo Finance-style exports
   work).
-- Themes: Dark, Ocean (dark blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige), in Chart settings, where *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. Snapshots of the whole layout (camera button): *Copy image to clipboard* (Alt+S) to paste straight into Telegram or any chat, or *Save image* (Alt+Shift+S) as a PNG file. Everything is persisted in your browser.
+- Themes: Black (the default dark theme, true black), Dark blue, Ocean (deep blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige). Pick one from the preview cards in Chart settings, by right-clicking the moon button, or on a phone in More → *Theme*. In Chart settings, *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. Snapshots of the whole layout (camera button): *Copy image to clipboard* (Alt+S) to paste straight into Telegram or any chat, or *Save image* (Alt+Shift+S) as a PNG file. Everything is persisted in your browser.
 - Offline fallback: if Binance is unreachable it switches to a simulated demo feed.
 
 ## Working with charts
@@ -125,12 +125,19 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   the digits that changed with the last tick light up green or red. *All / Gainers / Losers / Flagged* tabs,
   and sorting by any column (click its header; again to reverse; a third time for your own order). The **⋯**
   button picks the columns (a 24h volume column too) and turns the logos on or off.
-- **Sections**: ⋯ → *Add section…* (or right-click a symbol → *Add section above…*) groups symbols under a
+- **Sections**: ⋯ → *Add section…* (or right-click a symbol → *Add section*, which starts it above that symbol) groups symbols under a
   header such as *Major crypto* or *Metals*. Click a header to fold it; right-click it to rename it, add a
   symbol to it or remove it (its symbols stay). Drag a header to move the whole section; sorting sorts
   within each section.
-- **Flags**: click the left edge of a row to flag it, or right-click it and pick one of seven colors. The
-  *Flagged* tab shows only flagged symbols.
+- **Flags**: click the left edge of a row to flag it, or right-click it and pick one of seven colors.
+  `Alt+Enter` flags or unflags the symbol on the active chart. The *Flagged* tab shows only flagged symbols;
+  right-click → *Unflag all symbols* clears them.
+- **Right-click a symbol** in the watchlist for: *Open*, *Flag / Unflag* and the color dots, *Unflag all
+  symbols*, *Add to watchlist ›* (your other lists, a ✓ where it's in already, or *New list…*), *Add to
+  compare* (overlays it on the active chart), *Add note*, *Add section*, *Add symbol* (the new symbol goes
+  right below this one), *Move to top / bottom* and *Remove from watchlist*.
+- **Notes**: right-click a symbol → *Add note* to keep a few lines with it (levels to watch, why you hold
+  it). A small note icon appears in its row: hover it to read the note, click it to edit or delete it.
 - **A wider or narrower side panel**: drag its left edge (double-click it for the default width). Columns
   that don't fit are left out until there's room.
 - **Arrange the watchlist**: drag a symbol up or down (on a phone or tablet, by the ⋮⋮ grip at its left

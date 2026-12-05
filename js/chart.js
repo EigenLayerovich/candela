@@ -11,6 +11,12 @@
       line: '#3D8BFD', area: 'rgba(61,139,253,0.25)', drawing: '#3D8BFD', handleFill: '#0F1218',
       alert: '#F5A623', level: 'rgba(154,163,178,0.45)', band: 'rgba(156,106,222,0.07)',
     },
+    black: {
+      bg: '#000000', grid: 'rgba(255,255,255,0.06)', text: '#9A9A9A', textStrong: '#EDEDED', border: '#242424',
+      cross: 'rgba(200,200,200,0.5)', crossLabel: '#2A2A2A', up: '#22AB94', down: '#F7525F',
+      line: '#4C8DFF', area: 'rgba(76,141,255,0.22)', drawing: '#4C8DFF', handleFill: '#000000',
+      alert: '#F5A623', level: 'rgba(160,160,160,0.45)', band: 'rgba(150,150,170,0.07)',
+    },
     ocean: {
       bg: '#0B1426', grid: 'rgba(110,140,190,0.10)', text: '#8E9CB5', textStrong: '#E1E8F5', border: '#1E2D4A',
       cross: 'rgba(160,180,215,0.55)', crossLabel: '#22345A', up: '#26B89E', down: '#F25C69',
@@ -322,8 +328,8 @@
       }
       el.appendChild(this.corner);
 
-      this.themeName = 'dark';
-      this.theme = THEMES.dark;
+      this.themeName = 'black';
+      this.theme = THEMES.black;
       this.bars = [];
       this.ha = null;
       this.interval = 3600e3;
@@ -449,7 +455,7 @@
 
     setTheme(name) {
       this.themeName = name;
-      const base = THEMES[name] || THEMES.dark, o = {};
+      const base = THEMES[name] || THEMES.black, o = {};
       for (const k of ['up', 'down', 'bg', 'grid', 'cross']) if (LOOK[k]) o[k] = LOOK[k];
       this.theme = { ...base, ...o };
       if (LOOK.swap) { const u = this.theme.up; this.theme.up = this.theme.down; this.theme.down = u; } // red up, green down

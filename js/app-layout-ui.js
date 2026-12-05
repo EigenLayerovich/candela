@@ -345,10 +345,11 @@ function buildHeader() {
   });
   $('#autoBtn').addEventListener('click', () => active.chart.resetView());
   $('#snapBtn').addEventListener('click', (e) => { e.stopPropagation(); openSnapMenu(e.currentTarget); });
+  $('#themeBtn').addEventListener('contextmenu', (e) => { e.preventDefault(); openThemes(); });
   $('#helpBtn').addEventListener('click', (e) => { e.stopPropagation(); openHelpMenu(e.currentTarget); });
   $('#themeBtn').addEventListener('click', () => {
     // light ↔ dark, keeping the variant picked in Chart settings
-    applyTheme(toneOf(state.theme) === 'dark' ? state.lightTheme || 'light' : state.darkTheme || 'dark');
+    applyTheme(toneOf(state.theme) === 'dark' ? state.lightTheme || 'light' : state.darkTheme || 'black');
     save();
   });
   $('#sideBtn').addEventListener('click', () => { state.sideOpen = !state.sideOpen; updateHeader(); save(); });

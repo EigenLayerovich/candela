@@ -12,7 +12,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var web: WKWebView!
     private let scheme = LocalScheme()
     private var downloads: [ObjectIdentifier: URL] = [:]
-    private static let background = UIColor(red: 15 / 255, green: 18 / 255, blue: 24 / 255, alpha: 1)
+    private static let background = UIColor.black // the default (black) theme
 
     /// The app's version, from the bundled package.json (the same number as the desktop releases)
     private static let version: String = {

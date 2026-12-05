@@ -1,4 +1,11 @@
-## New in 1.41.0
+## New in 1.42.0
+
+- **Black theme**, now the default dark theme: a true black background. The dark blue one is still there as *Dark blue*.
+- **Pick a theme from previews**: Chart settings shows each theme as a small chart; right-click the moon button for the same picker (on a phone: More → *Theme*).
+- **Right-click a watchlist symbol** for more: *Flag / Unflag* (`Alt+Enter` for the chart's symbol), color dots, *Unflag all symbols*, *Add to watchlist ›* (your other lists or a new one), *Add to compare*, *Add note*, *Add section* and *Add symbol* (goes right below it).
+- **Notes on symbols**: a few lines kept with a symbol, shown as a small icon in its row; hover to read, click to edit.
+
+## In 1.41.0
 
 - **New watchlist look**: coin logos, *Last*, *Chg* and *Chg%* columns with thousands separators, and the digits that changed light up green or red on every tick. Pick the columns (volume too) with the **⋯** button.
 - **Sections** in the watchlist (*Major crypto*, *Metals*…): fold them, rename them, drag a whole section. ⋯ → *Add section…*

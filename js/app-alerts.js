@@ -670,9 +670,29 @@ function applyLook() {
   for (const s of slots) s.chart.setTheme(state.theme);
   swapCssColors();
 }
+function openThemes() { openModal('Theme', themePicker()); }
+// the themes as small previews: background, panel, candles; click one to use it
+function themePicker(onPick) {
+  const box = h('div', { class: 'theme-cards', role: 'radiogroup', 'aria-label': 'Theme' });
+  const draw = () => {
+    box.innerHTML = '';
+    for (const [id, label] of THEME_LIST) {
+      const T = CC.THEMES[id] || CC.THEMES.black;
+      const candles = [[0.55, 0.3, 1], [0.35, 0.25, 0], [0.5, 0.35, 1], [0.3, 0.3, 1], [0.45, 0.2, 0], [0.25, 0.35, 1]]
+        .map(([y, hgt, up], i) => `<rect x="${16 + i * 13}" y="${y * 40 + 6}" width="7" height="${hgt * 40}" rx="1" fill="${up ? T.up : T.down}"/><path d="M${19.5 + i * 13} ${y * 40 + 2}v${hgt * 40 + 8}" stroke="${up ? T.up : T.down}" stroke-width="1.2"/>`).join('');
+      const card = h('button', { class: 'theme-card' + (state.theme === id ? ' on' : ''), role: 'radio', 'aria-checked': String(state.theme === id), type: 'button',
+        onclick: () => { applyTheme(id); save(); draw(); if (onPick) onPick(id); } });
+      card.innerHTML = `<svg viewBox="0 0 100 58" aria-hidden="true"><rect width="100" height="58" rx="5" fill="${T.bg}"/><path d="M0 40H100M0 22H100" stroke="${T.grid}"/>${candles}<rect x="88" y="0" width="12" height="58" fill="${T.border}" opacity=".6"/></svg>`;
+      card.appendChild(h('span', {}, label));
+      box.appendChild(card);
+    }
+  };
+  draw();
+  return box;
+}
 function openChartSettings() {
   const orig = clone(state.look || {}), L = (state.look = clone(orig));
-  const T = CC.THEMES[state.theme] || CC.THEMES.dark;
+  const T = CC.THEMES[state.theme] || CC.THEMES.black;
   const form = h('div', { class: 'form' });
   const color = (key, label) => {
     const inp = h('input', { type: 'color', value: (L[key] || T[key] || '#000000').slice(0, 7) });
@@ -687,10 +707,8 @@ function openChartSettings() {
     form.appendChild(h('label', {}, h('span', {}, label), cb));
   };
   form.appendChild(h('div', { class: 'list-group' }, 'Theme'));
-  const themeSel = h('select', {}, THEME_LIST.map(([v, l]) => h('option', { value: v, selected: v === state.theme }, l)));
   const origTheme = state.theme;
-  themeSel.addEventListener('change', () => { applyTheme(themeSel.value); });
-  form.appendChild(h('label', {}, h('span', {}, 'Theme'), themeSel));
+  form.appendChild(themePicker());
   form.appendChild(h('div', { class: 'list-group' }, 'Candles'));
   color('up', 'Up color');
   color('down', 'Down color');

@@ -114,7 +114,7 @@ const DEFAULT_INDICATORS = [
   { type: 'rsi' }, { type: 'macd' },
 ];
 const DEFAULTS = {
-  theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',
+  theme: window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'black',
   magnet: false, sideOpen: window.innerWidth > 900,
   layout: '1', active: 0,
   sync: { symbol: false, interval: false, crosshair: true, time: false },
@@ -155,6 +155,13 @@ const state = loadState();
 CC.setTimeZone(state.timeZone || 'local');
 CC.setLook(state.look || {});
 if (!state.exNotes || typeof state.exNotes !== 'object') state.exNotes = {};
+// black is the dark theme now (once: the old default, dark blue, moves to black; pick it again in Settings to keep it)
+if (!state.blackTheme) {
+  state.blackTheme = true;
+  if (!state.theme || state.theme === 'dark') state.theme = 'black';
+  if (!state.darkTheme || state.darkTheme === 'dark') state.darkTheme = 'black';
+}
+if (!state.notes || typeof state.notes !== 'object') state.notes = {}; // a note for each symbol
 if (state.magnet === true) state.magnet = 'strong';
 if (!Array.isArray(state.watchlists) || !state.watchlists.length) { state.watchlists = [{ name: 'Watchlist', list: state.watchlist }]; state.wlIndex = 0; }
 state.wlIndex = Math.min(state.wlIndex || 0, state.watchlists.length - 1);
@@ -207,10 +214,10 @@ const csvData = {};
 state.stocks = { key: '', perMin: 8, perDay: 800, ...state.stocks };
 MD.stockConfig(state.stocks);
 const quotes = {}, lastPx = {};
-const THEME_LIST = [['dark', 'Dark', 'dark'], ['ocean', 'Ocean (dark blue)', 'dark'], ['slate', 'Slate (dark grey)', 'dark'], ['gray', 'Gray (medium)', 'dark'], ['light', 'Light', 'light'], ['paper', 'Paper (warm beige)', 'light']];
+const THEME_LIST = [['black', 'Black', 'dark'], ['dark', 'Dark blue', 'dark'], ['ocean', 'Ocean (deep blue)', 'dark'], ['slate', 'Slate (dark grey)', 'dark'], ['gray', 'Gray (medium)', 'dark'], ['light', 'Light', 'light'], ['paper', 'Paper (warm beige)', 'light']];
 const toneOf = (t) => (THEME_LIST.find((x) => x[0] === t) || THEME_LIST[0])[2];
 function applyTheme(t) {
-  if (!THEME_LIST.some((x) => x[0] === t)) t = 'dark';
+  if (!THEME_LIST.some((x) => x[0] === t)) t = 'black';
   state.theme = t;
   state[toneOf(t) === 'dark' ? 'darkTheme' : 'lightTheme'] = t;
   document.documentElement.dataset.theme = t;

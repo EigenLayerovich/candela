@@ -134,6 +134,7 @@ function openSnapMenu(btn) {
 
 document.addEventListener('keydown', (e) => {
   const typing = e.target.matches('input, select, textarea');
+  if (e.key === 'Enter' && e.altKey && !typing && !modalOpen()) { e.preventDefault(); const f = state.wl.flags[active.symbol]; setFlag(active.symbol, f ? null : state.wl.lastFlag || 'red'); toast(`${bare(active.symbol)} ${f ? 'unflagged' : 'flagged'}`, 'info', 1500); return; }
   if (e.key === 'Enter' && !typing && !modalOpen() && active.chart.finishCreating()) { e.preventDefault(); return; } // finish a path / polyline
   if ((e.ctrlKey || e.metaKey) && !typing && !modalOpen()) {
     const k = e.key.toLowerCase();
@@ -219,7 +220,7 @@ function openPhoneMore() {
     ['Trade and analyze', [['Strategy Tester', click('testerBtn')], ['Paper trading', click('tradeBtn')], ...($('#bookBtn').hidden ? [] : [['Order book, trades and liquidations', () => { state.flow.open = true; save(); updateFlow(); document.documentElement.classList.add('book-open'); }]]),
       ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()], ['Screener alerts', () => openScreenAlerts()]]],
     ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
-    ['App', [['Chart settings', click('settingsBtn')], ['Light or dark', click('themeBtn')], ['Alert server and notifications', click('serverBtn')]]],
+    ['App', [['Chart settings', click('settingsBtn')], ['Theme', openThemes], ['Alert server and notifications', click('serverBtn')]]],
     ['Help', [['Documentation', () => openDocs()], ['Report a problem', openReport]]],
   ];
   let m;

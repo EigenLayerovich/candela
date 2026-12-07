@@ -203,6 +203,11 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 /* ---------- side panel ---------- */
 .side { width: var(--side-w, 360px); position: relative; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); min-height: 0; }
 .side.closed { display: none; }
+/* more watchlists beside the side panel (up to three lists side by side) */
+.side.wl-extra { width: 300px; }
+.side.wl-extra .side-sec { border-bottom: 0; }
+.wl-list { flex: 1; min-height: 0; }
+html.phone .side.wl-extra { display: none; }
 /* drag the side panel's left edge to make it wider or narrower (double-click: back to the default) */
 .side-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; touch-action: none; }
 .side-resize:hover, .side-resize.on { background: color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -500,6 +505,7 @@ html.phone .side-resize { display: none; }
 
 @media (max-width: 900px) {
   .side { position: absolute; right: 0; top: 46px; bottom: 0; z-index: 20; box-shadow: var(--shadow); }
+  .side.wl-extra { display: none; }
   .hbtn span { display: none; }
   .brand { display: none; }
 }

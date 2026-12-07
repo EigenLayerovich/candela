@@ -388,6 +388,7 @@ function updateHeader() {
   const nc = (active.cfg.compares || []).length;
   $('#compareBtn span').textContent = nc ? `Compare (${nc})` : 'Compare';
   $('#side').classList.toggle('closed', !state.sideOpen);
+  for (const x of document.querySelectorAll('.wl-extra')) x.classList.toggle('closed', !state.sideOpen); // watchlists beside it
   $('#sideBtn').classList.toggle('active', state.sideOpen);
   for (const r of document.querySelectorAll('.wl-row')) r.classList.toggle('active', r.dataset.sym === sym);
   updateAcross();

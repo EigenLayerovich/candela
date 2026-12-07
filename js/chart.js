@@ -1247,6 +1247,7 @@
       ctx.fillRect(Math.round(this.plotW), 0, 1, this.H);
       ctx.fillRect(0, this.H - this.timeH, this.W, 1);
       this._drawTimeAxis(timeTicks);
+      this._drawRangeAxes();
       this._drawCrosshair();
       if (this.picking && this.hover && this.hover.x < this.plotW) {
         // Bar Replay: show where the replay would start
@@ -2014,6 +2015,48 @@
       ctx.fillText(txt, lx + w / 2, this.H - this.timeH / 2);
     }
 
+    // a measurer being drawn or selected (or a quick measurement): its price span on the price axis and its
+    // time span on the time axis, each with both ends labeled
+    _drawRangeAxes() {
+      const RANGE = { pricerange: 'p', daterange: 't', measure: 'pt' };
+      const d = this.measure ? { type: 'measure', pts: [this.measure.a, this.measure.b] }
+        : [this.creating, this.selected].find((x) => x && RANGE[x.type] && x.pts && x.pts.length >= 2 && !this.drawingsHidden);
+      if (!d) return;
+      const ctx = this.ctx, T = this.theme, [a, b] = d.pts, m = this.main, c = b.p >= a.p ? T.up : T.down, what = RANGE[d.type];
+      ctx.save();
+      ctx.font = '11px ' + getComputedStyle(this.el).fontFamily;
+      ctx.textBaseline = 'middle';
+      if (what.includes('p')) {
+        const ya = this.yOf(m, a.p), yb = this.yOf(m, b.p);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(this.plotW + 1, m.top, this.axisW, m.h); ctx.clip();
+        ctx.fillStyle = withAlpha(c, 0.22);
+        ctx.fillRect(this.plotW + 1, Math.min(ya, yb), this.axisW - 1, Math.abs(yb - ya));
+        this._axisLabel(ya, this._fmtMain(a.p), c, '#fff', m);
+        this._axisLabel(yb, this._fmtMain(b.p), c, '#fff', m);
+        ctx.restore();
+      }
+      if (what.includes('t')) {
+        const xa = this.xAt(this.timeToIndex(a.t)), xb = this.xAt(this.timeToIndex(b.t)), y0 = this.H - this.timeH + 1, col = d.type === 'daterange' ? (d.color || T.drawing) : c;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, y0, this.plotW, this.timeH); ctx.clip();
+        ctx.fillStyle = withAlpha(col.startsWith('#') ? col : T.drawing, 0.22);
+        ctx.fillRect(Math.min(xa, xb), y0, Math.abs(xb - xa), this.timeH - 1);
+        // the earlier date's label sits left of its line, the later one right of it, so they don't cover each other
+        const [xl, tl, xr, tr] = xa <= xb ? [xa, a.t, xb, b.t] : [xb, b.t, xa, a.t];
+        for (const [x, t, left] of [[xl, tl, true], [xr, tr, false]]) {
+          const txt = this.fmtTimeFull(t), w = ctx.measureText(txt).width + 14, lx = clamp(left ? x - w : x, 0, this.plotW - w);
+          ctx.fillStyle = col;
+          ctx.fillRect(lx, y0, w, this.timeH - 1);
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.fillText(txt, lx + w / 2, this.H - this.timeH / 2);
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     _drawMeasure() {
       const DR = DRAW();
       if (!DR) return;
@@ -2103,7 +2146,7 @@
         theme: this.theme, font: this._font, plotW: this.plotW, plotH: this.H - this.timeH, spacing: this.spacing, bars: this.bars,
         x: (t) => this.xAt(this.timeToIndex(t)), y: (p) => this.yOf(this.main, p), price: (y) => this.vOf(this.main, y),
         idx: (t) => this.timeToIndex(t), xi: (i) => this.xAt(i), ti: (i) => this.indexToTime(i), idxAtX: (x) => this.idxAt(x),
-        fmt: (v) => this.fmtPrice(v), dec: this.decimals, compact: fmtCompact, edge: (a, b) => this._edgePoint(a.x, a.y, b.x, b.y),
+        fmt: (v) => this.fmtPrice(v), fmtT: (t) => this.fmtTimeFull(t), dec: this.decimals, compact: fmtCompact, edge: (a, b) => this._edgePoint(a.x, a.y, b.x, b.y),
       };
     }
     _toolPoints(d) { return d.pts.map((pt) => this._pt(pt)); }

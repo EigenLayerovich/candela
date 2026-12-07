@@ -219,23 +219,23 @@ function addToWatchlist(at) {
   const sec = typeof at === 'string' && isSection(at) ? at : null, after = typeof at === 'string' && !sec ? at : null;
   openSymbolSearch('', {
     title: 'Add to watchlist',
-    exclude: state.watchlist,
+    exclude: WL.list,
     onPick: async (s) => {
-      if (state.watchlist.includes(s) || isDemo(s) || s.startsWith('CSV:')) return;
+      if (WL.list.includes(s) || isDemo(s) || s.startsWith('CSV:')) return;
       if (!isStock(s) && !exOf(s)) {
         try {
           const all = await MD.allSymbols();
           if (!all.includes(s)) { toast(`"${s}" is not a Binance symbol`, 'error'); return; }
         } catch (e) { /* offline: accept */ }
       }
-      const i = sec ? state.watchlist.indexOf(sec) : -1, k = after ? state.watchlist.indexOf(after) : -1;
-      if (k >= 0) state.watchlist.splice(k + 1, 0, s);
-      else if (i < 0) state.watchlist.push(s);
+      const i = sec ? WL.list.indexOf(sec) : -1, k = after ? WL.list.indexOf(after) : -1;
+      if (k >= 0) WL.list.splice(k + 1, 0, s);
+      else if (i < 0) WL.list.push(s);
       else {
         let j = i + 1;
-        while (j < state.watchlist.length && !isSection(state.watchlist[j])) j++;
-        state.watchlist.splice(j, 0, s);
-        delete state.wl.collapsed[state.wlIndex + ':' + sec.slice(3)];
+        while (j < WL.list.length && !isSection(WL.list[j])) j++;
+        WL.list.splice(j, 0, s);
+        delete state.wl.collapsed[WL.idx + ':' + sec.slice(3)];
       }
       save(); renderWatchlist(); startTickers();
     },
@@ -250,7 +250,7 @@ async function pollStockQuotes() {
   stockQuoteTimer = null;
   if (PREVIEW || !state.stocks.key) return;
   const alertSyms = priceAlerts().filter((a) => a.active && isStock(a.symbol) && !servedByServer(a)).map((a) => a.symbol);
-  const syms = [...new Set([...wlSyms().filter(isStock), ...alertSyms, ...paperSyms().filter(isStock)])];
+  const syms = [...new Set([...allWlSyms().filter(isStock), ...alertSyms, ...paperSyms().filter(isStock)])];
   if (!syms.length) return;
   const want = stockQuotesPrimed ? syms.filter((x) => MD.marketOpen(x)) : syms; // once at start, then only what trades
   if (want.length) {

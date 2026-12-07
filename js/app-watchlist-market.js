@@ -6,43 +6,149 @@
 // ------------------------------------------------------------------ watchlist
 let tickStop = null;
 
+// ---- up to three watchlists side by side. Pane 0 is the one in the side panel (state.watchlist / wlIndex /
+// state.wl.tab and sort); the others sit to its left, each showing another of your lists with its own tab and
+// sorting (state.wlPanes: [{ i, tab, sort, w }]). The code below always works on the "current" pane (WP),
+// which is whichever pane you last touched; WL is the current pane's list, list index and tab/sort.
+const MAX_WL_PANES = 3;
+if (!Array.isArray(state.wlPanes)) state.wlPanes = [];
+state.wlPanes = state.wlPanes.filter((c, k, all) => c && Number.isInteger(c.i) && c.i >= 0 && c.i < state.watchlists.length && c.i !== state.wlIndex && all.findIndex((d) => d && d.i === c.i) === k)
+  .slice(0, MAX_WL_PANES - 1).map((c) => ({ i: c.i, tab: c.tab === 'flag' ? 'flag' : c.tab === 'up' || c.tab === 'down' ? c.tab : 'all', sort: c.sort || null, w: c.w }));
+const PANES = [];
+let WP = null;
+const WL = {
+  get list() { return WP.n ? state.watchlists[WP.cfg.i].list : state.watchlist; },
+  set list(v) { if (WP.n) state.watchlists[WP.cfg.i].list = v; else { state.watchlist = v; state.watchlists[state.wlIndex].list = v; } },
+  get idx() { return WP.n ? WP.cfg.i : state.wlIndex; },
+  get cfg() { return WP.n ? WP.cfg : state.wl; },
+};
+// every symbol in every list on screen (for live prices)
+const shownLists = () => [state.watchlist, ...state.wlPanes.map((c) => state.watchlists[c.i].list)];
+const allWlSyms = () => [...new Set(shownLists().flatMap((l) => wlSyms(l)))];
+// run fn with pane p as the current pane, then go back
+function inPane(p, fn) { const was = WP; WP = p; try { return fn(); } finally { WP = was; } }
+function makePane(n, root, list, title, cols) {
+  const p = { n, root, list, title, cols, width: 0, get cfg() { return n ? state.wlPanes[n - 1] : state.wl; } };
+  // touching a pane makes it the current one (before any of its own handlers run)
+  for (const ev of ['pointerdown', 'click', 'contextmenu', 'keydown', 'focusin']) root.addEventListener(ev, () => { WP = p; }, true);
+  new ResizeObserver(([e]) => {
+    const w = Math.round(e.contentRect.width);
+    if (!w || w === p.width) return;
+    const before = inPane(p, () => wlCols().join());
+    p.width = w;
+    if (inPane(p, () => wlCols().join()) !== before) renderWatchlist();
+  }).observe(list);
+  return p;
+}
+PANES.push(makePane(0, document.querySelector('#side .side-sec.grow'), document.getElementById('watchlist'), document.getElementById('wlTitle'), document.querySelector('#side .wl-cols')));
+WP = PANES[0];
+// the extra panes: built from state.wlPanes, placed left of the side panel
+function buildPanes() {
+  for (const p of PANES.splice(1)) p.box.remove();
+  const side = document.getElementById('side');
+  state.wlPanes.forEach((c, k) => {
+    const n = k + 1, dots = '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+    const title = h('button', { class: 'wl-title', title: 'Switch, add, rename or delete watchlists' });
+    const more = h('button', { class: 'icon-btn', title: 'Columns, sections, logos, flags, close this pane' });
+    more.innerHTML = dots;
+    const cols = h('div', { class: 'wl-cols' }), list = h('div', { class: 'scroll wl-list' });
+    const root = h('aside', { class: 'side wl-extra' + (state.sideOpen ? '' : ' closed'), 'aria-label': 'Watchlist ' + (n + 1) },
+      h('div', { class: 'side-sec grow' },
+        h('div', { class: 'side-head' }, title, h('span', { class: 'wl-actions' },
+          h('button', { class: 'icon-btn', title: 'Add symbol', onclick: () => addToWatchlist() }, '+'), more)),
+        cols, list));
+    title.addEventListener('click', (e) => { e.stopPropagation(); showWatchlistMenu(title); });
+    more.addEventListener('click', (e) => { e.stopPropagation(); showWlMoreMenu(more); });
+    if (c.w) root.style.width = c.w + 'px';
+    side.parentNode.insertBefore(root, side);
+    const p = makePane(n, root.firstChild, list, title, cols);
+    p.box = root;
+    PANES.push(p);
+    paneResizer(root, () => c.w, (w) => { if (w) c.w = w; else delete c.w; root.style.width = w ? w + 'px' : ''; });
+  });
+  if (!PANES.includes(WP)) WP = PANES[0];
+}
+const otherPaneOf = (i) => PANES.find((p) => p !== WP && (p.n ? p.cfg.i : state.wlIndex) === i);
+// show list i in the current pane; if another pane shows it, the two panes swap lists
 function switchWatchlist(i) {
-  state.watchlists[state.wlIndex].list = state.watchlist;
-  state.wlIndex = i;
-  state.watchlist = state.watchlists[i].list;
+  const other = otherPaneOf(i), mine = WL.idx;
+  if (other) { if (other.n) other.cfg.i = mine; else { state.wlIndex = mine; state.watchlist = state.watchlists[mine].list; } }
+  if (WP.n) WP.cfg.i = i; else { state.wlIndex = i; state.watchlist = state.watchlists[i].list; }
   save(); renderWatchlist(); startTickers();
+}
+function addPane(i) {
+  if (state.wlPanes.length >= MAX_WL_PANES - 1) return;
+  state.wlPanes.unshift({ i, tab: 'all', sort: null });
+  buildPanes(); save(); renderWatchlist(); startTickers();
+}
+function closePane(p) {
+  state.wlPanes.splice(p.n - 1, 1);
+  buildPanes(); save(); renderWatchlist(); startTickers();
+}
+async function newListBeside() {
+  const name = await askText('New watchlist', '', 'e.g. "Majors", "Hyperliquid", "Stocks"');
+  if (!name) return;
+  state.watchlists.push({ name: name.slice(0, 40), list: [] });
+  addPane(state.watchlists.length - 1);
+  WP = PANES[1];
+  toast('New list beside the others: add symbols with its +', 'info', 3000);
+}
+// delete list k: panes showing it close (the side panel's pane moves to a list that isn't shown)
+function deleteList(k) {
+  state.watchlists.splice(k, 1);
+  state.wlPanes = state.wlPanes.filter((c) => c.i !== k).map((c) => ({ ...c, i: c.i > k ? c.i - 1 : c.i }));
+  if (state.wlIndex === k) {
+    const shown = new Set(state.wlPanes.map((c) => c.i));
+    let j = state.watchlists.findIndex((_, x) => !shown.has(x));
+    if (j < 0) { j = state.wlPanes[0].i; state.wlPanes.shift(); }
+    state.wlIndex = j;
+  } else if (state.wlIndex > k) state.wlIndex--;
+  state.watchlist = state.watchlists[state.wlIndex].list;
+  buildPanes(); save(); renderWatchlist(); startTickers();
 }
 function showWatchlistMenu(btn) {
   const menu = $('#ctxMenu'), r = btn.getBoundingClientRect();
   menu.innerHTML = '';
   const item = (label, fn, cls = '') => menu.appendChild(h('button', { class: 'ctx-item ' + cls, onclick: () => { hideMenus(); fn(); } }, label));
-  state.watchlists.forEach((w, i) => item((i === state.wlIndex ? '✓ ' : '\u2003') + `${w.name} (${wlSyms(i === state.wlIndex ? state.watchlist : w.list).length})`, () => switchWatchlist(i)));
+  state.watchlists.forEach((w, i) => item((i === WL.idx ? '✓ ' : ' ') + `${w.name} (${wlSyms(w.list).length})` + (otherPaneOf(i) ? ' · beside' : ''), () => switchWatchlist(i)));
   menu.appendChild(h('div', { class: 'ctx-sep' }));
   item('New list…', async () => {
     const name = await askText('New watchlist', '', 'e.g. "Majors", "Hyperliquid", "Stocks"');
     if (!name) return;
-    state.watchlists[state.wlIndex].list = state.watchlist;
     state.watchlists.push({ name: name.slice(0, 40), list: [] });
     switchWatchlist(state.watchlists.length - 1);
     toast('Empty list: add symbols with +', 'info', 2500);
   });
   item('Copy this list…', async () => {
-    const name = await askText('Copy watchlist', `${state.watchlists[state.wlIndex].name} copy`);
+    const name = await askText('Copy watchlist', `${state.watchlists[WL.idx].name} copy`);
     if (!name) return;
-    state.watchlists.push({ name: name.slice(0, 40), list: state.watchlist.slice() });
+    state.watchlists.push({ name: name.slice(0, 40), list: WL.list.slice() });
     switchWatchlist(state.watchlists.length - 1);
   });
-  item('Rename…', async () => { const name = await askText('Rename watchlist', state.watchlists[state.wlIndex].name); if (name) { state.watchlists[state.wlIndex].name = name.slice(0, 40); save(); renderWatchlist(); } });
+  item('Rename…', async () => { const name = await askText('Rename watchlist', state.watchlists[WL.idx].name); if (name) { state.watchlists[WL.idx].name = name.slice(0, 40); save(); renderWatchlist(); } });
   if (state.watchlists.length > 1) item('Delete this list', async () => {
-    if (!(await askConfirm('Delete watchlist', `Delete "${state.watchlists[state.wlIndex].name}" and its ${wlSyms().length} symbols?`, 'Delete'))) return;
-    state.watchlists.splice(state.wlIndex, 1);
-    state.wlIndex = 0;
-    state.watchlist = state.watchlists[0].list;
-    save(); renderWatchlist(); startTickers();
+    const k = WL.idx;
+    if (!(await askConfirm('Delete watchlist', `Delete "${state.watchlists[k].name}" and its ${wlSyms(state.watchlists[k].list).length} symbols?`, 'Delete'))) return;
+    deleteList(k);
   }, 'danger');
+  wlBesideItems(menu, item);
   menu.classList.remove('hidden');
-  menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
   menu.style.top = r.bottom + 4 + 'px';
+}
+// "Side by side": show another list next to this one (up to three), or close this pane
+function wlBesideItems(menu, item) {
+  if (document.documentElement.classList.contains('phone')) return;
+  const free = state.watchlists.map((w, i) => [w, i]).filter(([, i]) => !PANES.some((p) => (p.n ? p.cfg.i : state.wlIndex) === i));
+  const room = state.wlPanes.length < MAX_WL_PANES - 1;
+  if (!room && !WP.n) return;
+  menu.appendChild(h('div', { class: 'ctx-sep' }));
+  menu.appendChild(h('div', { class: 'menu-label' }, `Side by side (up to ${MAX_WL_PANES} lists)`));
+  if (room) {
+    for (const [w, i] of free) item(`Show "${w.name}" beside`, () => addPane(i));
+    item('New list beside…', newListBeside);
+  }
+  if (WP.n) { const p = WP; item('Close this pane (the list is kept)', () => closePane(p)); }
 }
 // ---- what each row shows: the symbol's logo, the columns you pick, a flag, sections that fold
 const WL_COLS = {
@@ -54,45 +160,41 @@ const WL_COLS = {
 const WL_FLAGS = { red: '#EF4444', orange: '#F59E0B', yellow: '#EAB308', green: '#22C55E', cyan: '#06B6D4', blue: '#3B82F6', purple: '#A855F7' };
 // the columns you picked that fit the panel's width (Vol goes first, then Chg, when it's narrow)
 const WL_NEED = { sym: 100, last: 76, abs: 70, chg: 64, vol: 44 };
-let wlWidth = 0;
 const wlCols = () => {
   let cols = state.wl.cols.filter((k) => WL_COLS[k]);
-  const need = (c) => 24 + WL_NEED.sym + c.reduce((sum, k) => sum + WL_NEED[k] + 6, 0);
+  const need = (c) => 24 + WL_NEED.sym + c.reduce((sum, k) => sum + WL_NEED[k] + 6, 0), wlWidth = WP.width;
   for (const drop of ['vol', 'abs']) if (wlWidth && need(cols) > wlWidth && cols.length > 1) cols = cols.filter((k) => k !== drop);
   return cols;
 };
-new ResizeObserver(([e]) => {
-  const w = Math.round(e.contentRect.width);
-  if (!w || w === wlWidth) return;
-  const before = wlCols().join();
-  wlWidth = w;
-  if (wlCols().join() !== before) renderWatchlist();
-}).observe(document.getElementById('watchlist'));
-// the side panel's width: drag its left edge
-(function sideResizer() {
-  const side = document.getElementById('side'), grip = h('div', { class: 'side-resize', title: 'Drag to resize (double-click: default width)' });
-  const apply = () => { if (state.sideW) document.documentElement.style.setProperty('--side-w', state.sideW + 'px'); else document.documentElement.style.removeProperty('--side-w'); };
-  apply();
-  grip.addEventListener('dblclick', () => { delete state.sideW; save(); apply(); });
+// a panel's width: drag its left edge (double-click: back to the default)
+function paneResizer(side, get, set) {
+  const grip = h('div', { class: 'side-resize', title: 'Drag to resize (double-click: default width)' });
+  grip.addEventListener('dblclick', () => { set(null); save(); });
   grip.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     grip.classList.add('on');
     const x0 = e.clientX, w0 = side.getBoundingClientRect().width;
-    const move = (ev) => { state.sideW = Math.round(Math.max(240, Math.min(640, w0 + (x0 - ev.clientX)))); apply(); };
+    const move = (ev) => set(Math.round(Math.max(240, Math.min(640, w0 + (x0 - ev.clientX)))));
     const up = () => { grip.classList.remove('on'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); save(); };
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', up);
     grip.addEventListener('pointercancel', up);
   });
   side.appendChild(grip);
+}
+(() => {
+  const apply = () => { if (state.sideW) document.documentElement.style.setProperty('--side-w', state.sideW + 'px'); else document.documentElement.style.removeProperty('--side-w'); };
+  apply();
+  paneResizer(document.getElementById('side'), () => state.sideW, (w) => { if (w) state.sideW = w; else delete state.sideW; apply(); });
 })();
+buildPanes();
 const secName = (x) => x.slice(3);
-const secKey = (x) => state.wlIndex + ':' + secName(x);
+const secKey = (x) => WL.idx + ':' + secName(x);
 const chgOf = (x) => (quotes[x] ? (quotes[x].c - quotes[x].o) / quotes[x].o : null);
 // the list in groups: symbols before the first section, then each section with its symbols
-function wlGroups(list = state.watchlist) {
+function wlGroups(list = WL.list) {
   const groups = [{ sec: null, items: [] }];
   for (const x of list) { if (isSection(x)) groups.push({ sec: x, items: [] }); else groups[groups.length - 1].items.push(x); }
   return groups;
@@ -127,30 +229,30 @@ function wlShown() {
   return out;
 }
 function renderWlHead() {
-  const title = $('#wlTitle');
-  title.textContent = state.watchlists[state.wlIndex].name;
-  let tabs = document.getElementById('wlTabs');
-  const cols = $('.wl-cols');
+  const title = WP.title;
+  title.textContent = state.watchlists[WL.idx].name;
+  let tabs = WP.root.querySelector('.wl-tabs');
+  const cols = WP.cols;
   if (!tabs) {
-    tabs = h('div', { id: 'wlTabs', class: 'wl-tabs', role: 'tablist' });
+    tabs = h('div', { id: WP.n ? null : 'wlTabs', class: 'wl-tabs', role: 'tablist' });
     cols.parentNode.insertBefore(tabs, cols);
   }
-  const flagged = wlSyms().some((x) => state.wl.flags[x]);
-  if (state.wl.tab === 'flag' && !flagged) state.wl.tab = 'all';
+  const flagged = wlSyms(WL.list).some((x) => state.wl.flags[x]);
+  if (WL.cfg.tab === 'flag' && !flagged) WL.cfg.tab = 'all';
   tabs.innerHTML = '';
   for (const [k, label] of [['all', 'All'], ['up', 'Gainers'], ['down', 'Losers'], ...(flagged ? [['flag', 'Flagged']] : [])]) {
-    tabs.appendChild(h('button', { class: 'wl-tab' + (state.wl.tab === k ? ' on' : ''), role: 'tab', onclick: () => { state.wl.tab = k; save(); renderWatchlist(); } }, label));
+    tabs.appendChild(h('button', { class: 'wl-tab' + (WL.cfg.tab === k ? ' on' : ''), role: 'tab', onclick: () => { WL.cfg.tab = k; save(); renderWatchlist(); } }, label));
   }
-  document.documentElement.style.setProperty('--wl-grid', ['minmax(0, 1.35fr)', ...wlCols().map((k) => WL_COLS[k].w)].join(' '));
+  WP.root.style.setProperty('--wl-grid', ['minmax(0, 1.35fr)', ...wlCols().map((k) => WL_COLS[k].w)].join(' '));
   cols.innerHTML = '';
-  const S = state.wl.sort;
+  const S = WL.cfg.sort;
   for (const [k, label, ttl] of [['sym', 'Symbol', 'Sort by name'], ...wlCols().map((c) => [c, WL_COLS[c].label, 'Sort by ' + WL_COLS[c].title.toLowerCase()])]) {
     const on = S && S.key === k;
     cols.appendChild(h('button', { class: 'wl-colbtn' + (on ? ' on' : ''), title: ttl + (on ? ' (click again to reverse, a third time for your order)' : ''), onclick: () => {
       // click: sort (high to low for numbers), again: reverse, a third time: back to your own order
-      if (!on) state.wl.sort = { key: k, dir: k === 'sym' ? 1 : -1 };
-      else if (S.dir === (k === 'sym' ? 1 : -1)) state.wl.sort = { key: k, dir: -S.dir };
-      else state.wl.sort = null;
+      if (!on) WL.cfg.sort = { key: k, dir: k === 'sym' ? 1 : -1 };
+      else if (S.dir === (k === 'sym' ? 1 : -1)) WL.cfg.sort = { key: k, dir: -S.dir };
+      else WL.cfg.sort = null;
       save();
       renderWatchlist();
     } }, label, on ? (S.dir > 0 ? ' ▲' : ' ▼') : ''));
@@ -158,11 +260,10 @@ function renderWlHead() {
 }
 let wlResortTimer = null;
 function wlResortSoon() {
-  if (wlResortTimer || (state.wl.tab === 'all' && !state.wl.sort)) return;
+  if (wlResortTimer || PANES.every((p) => p.cfg.tab === 'all' && !p.cfg.sort)) return;
   wlResortTimer = setTimeout(() => {
     wlResortTimer = null;
-    const want = wlShown().join(), have = [...document.querySelectorAll('#watchlist .wl-row')].map((r) => r.dataset.sym).join();
-    if (want !== have) renderWatchlist();
+    if (PANES.some((p) => inPane(p, () => wlShown().join()) !== [...p.list.querySelectorAll('.wl-row')].map((r) => r.dataset.sym).join())) renderWatchlist();
   }, 3000);
 }
 
@@ -252,12 +353,18 @@ function wlSecRow(sec) {
 }
 function renderWatchlist() {
   if (wlDrag) { wlDrag.rerender = true; return; } // not while a row is being moved
-  const wl = $('#watchlist');
   loadCoinLogos();
+  for (const p of PANES) {
+    if (p.n) p.box.classList.toggle('closed', !state.sideOpen);
+    inPane(p, renderPane);
+  }
+}
+function renderPane() {
+  const wl = WP.list;
   renderWlHead();
   wl.innerHTML = '';
-  const shown = wlShown(), syms = wlSyms();
-  if (!shown.some((x) => !isSection(x)) && syms.length && state.wl.tab !== 'all') wl.appendChild(h('p', { class: 'muted wl-empty' }, state.wl.tab === 'up' ? 'Nothing in your watchlist is up over 24 hours.' : state.wl.tab === 'down' ? 'Nothing in your watchlist is down over 24 hours.' : 'Nothing flagged.'));
+  const shown = wlShown(), syms = wlSyms(WL.list);
+  if (!shown.some((x) => !isSection(x)) && syms.length && WL.cfg.tab !== 'all') wl.appendChild(h('p', { class: 'muted wl-empty' }, WL.cfg.tab === 'up' ? 'Nothing in your watchlist is up over 24 hours.' : WL.cfg.tab === 'down' ? 'Nothing in your watchlist is down over 24 hours.' : 'Nothing flagged.'));
   for (const sym of shown) {
     if (isSection(sym)) { wl.appendChild(wlSecRow(sym)); continue; }
     const q = quotes[sym], flag = state.wl.flags[sym];
@@ -275,7 +382,7 @@ function renderWatchlist() {
       ...wlCols().map((k) => wlCell(sym, k, q)),
       h('button', { class: 'wl-x', title: 'Remove', onclick: (e) => {
         e.stopPropagation();
-        state.watchlist = state.watchlist.filter((s) => s !== sym);
+        WL.list = WL.list.filter((s) => s !== sym);
         save(); renderWatchlist(); startTickers();
       } }, '✕'));
     if (q) row.classList.add(q.c >= q.o ? 'is-up' : 'is-down');
@@ -292,10 +399,10 @@ async function addWlSection(before) {
   const name = cleanSecName(await askText('New section', '', 'e.g. "Majors", "US indexes", "Metals"'));
   if (!name) return;
   const marker = '###' + name.toUpperCase();
-  if (state.watchlist.includes(marker)) { toast('There is a section with that name already.', 'warn', 2500); return; }
-  const i = before ? state.watchlist.indexOf(before) : 0;
-  state.watchlist.splice(Math.max(0, i), 0, marker);
-  if (state.wl.sort || state.wl.tab !== 'all') { state.wl.tab = 'all'; }
+  if (WL.list.includes(marker)) { toast('There is a section with that name already.', 'warn', 2500); return; }
+  const i = before ? WL.list.indexOf(before) : 0;
+  WL.list.splice(Math.max(0, i), 0, marker);
+  if (WL.cfg.sort || WL.cfg.tab !== 'all') { WL.cfg.tab = 'all'; }
   save(); renderWatchlist();
 }
 function showWlSecMenu(sec, e) {
@@ -308,15 +415,15 @@ function showWlSecMenu(sec, e) {
   item('Rename section…', async () => {
     const name = cleanSecName(await askText('Rename section', secName(sec)));
     if (!name) return;
-    const marker = '###' + name.toUpperCase(), i = state.watchlist.indexOf(sec);
-    if (i < 0 || (marker !== sec && state.watchlist.includes(marker))) return;
-    state.watchlist[i] = marker;
+    const marker = '###' + name.toUpperCase(), i = WL.list.indexOf(sec);
+    if (i < 0 || (marker !== sec && WL.list.includes(marker))) return;
+    WL.list[i] = marker;
     if (state.wl.collapsed[key]) { delete state.wl.collapsed[key]; state.wl.collapsed[secKey(marker)] = true; }
     save(); renderWatchlist();
   });
   item('Add section above…', () => addWlSection(sec));
   menu.appendChild(h('div', { class: 'ctx-sep' }));
-  item('Remove section (keeps its symbols)', () => { state.watchlist = state.watchlist.filter((x) => x !== sec); delete state.wl.collapsed[key]; save(); renderWatchlist(); }, 'danger');
+  item('Remove section (keeps its symbols)', () => { WL.list = WL.list.filter((x) => x !== sec); delete state.wl.collapsed[key]; save(); renderWatchlist(); }, 'danger');
   placeMenu(menu, e);
 }
 function placeMenu(menu, e) {
@@ -337,14 +444,15 @@ function showWlMoreMenu(btn) {
     item((on ? '✓ ' : ' ') + c.title.replace(/^24h volume.*/, 'Volume (24h, in the quote currency)') + (hidden ? ' (widen the panel to see it)' : ''), () => {
       const order = Object.keys(WL_COLS);
       state.wl.cols = on ? state.wl.cols.filter((x) => x !== k) : [...state.wl.cols, k].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-      if (on && state.wl.sort && state.wl.sort.key === k) state.wl.sort = null;
+      if (on && WL.cfg.sort && WL.cfg.sort.key === k) WL.cfg.sort = null;
       save(); renderWatchlist(); showWlMoreMenu(btn);
     }, '', true);
   }
   menu.appendChild(h('div', { class: 'ctx-sep' }));
   item('Add section…', () => addWlSection(null));
   item((state.wl.logos ? '✓ ' : ' ') + 'Show symbol logos', () => { state.wl.logos = !state.wl.logos; save(); renderWatchlist(); });
-  if (wlSyms().some((x) => state.wl.flags[x])) item('Clear all flags in this list', () => { for (const x of wlSyms()) delete state.wl.flags[x]; save(); renderWatchlist(); }, 'danger');
+  if (wlSyms(WL.list).some((x) => state.wl.flags[x])) item('Clear all flags in this list', () => { for (const x of wlSyms(WL.list)) delete state.wl.flags[x]; save(); renderWatchlist(); }, 'danger');
+  wlBesideItems(menu, (label, fn, cls) => item(label, fn, cls));
   menu.classList.remove('hidden');
   menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + 'px';
   menu.style.top = r.bottom + 4 + 'px';
@@ -355,10 +463,10 @@ function wlDragStart(e, row, sym) {
   if (e.button !== 0 || e.target.closest('.wl-x')) return;
   const touchGrip = e.pointerType !== 'mouse' && e.target.closest('.wl-grip');
   if (e.pointerType !== 'mouse' && !touchGrip) return; // on a touch screen, a swipe on the row scrolls the list
-  const wl = $('#watchlist');
+  const wl = WP.list;
   wlDrag = { row, sym, id: e.pointerId, y0: e.clientY, started: !!touchGrip, rerender: false, scroll: null };
   const begin = () => {
-    if (state.wl.tab !== 'all') { toast('Switch to "All" to arrange the watchlist.', 'info', 2500); return false; }
+    if (WL.cfg.tab !== 'all') { toast('Switch to "All" to arrange the watchlist.', 'info', 2500); return false; }
     wlDrag.started = true;
     row.classList.add('dragging');
     wl.classList.add('wl-arranging');
@@ -394,22 +502,22 @@ function wlDragStart(e, row, sym) {
     if (!d.started) { if (d.rerender) renderWatchlist(); return; }
     wlDragEnd = Date.now();
     const order = [...wl.querySelectorAll('.wl-row')].map((r) => r.dataset.sym);
-    if (order.join('|') !== wlShown().join('|') || state.wl.sort) {
+    if (order.join('|') !== wlShown().join('|') || WL.cfg.sort) {
       if (isSection(d.sym)) {
         // a section moves with all its symbols: to just before the next section header below where it was
         // dropped (or to the end)
         const g = wlGroups().find((x) => x.sec === d.sym), block = [g.sec, ...g.items];
-        const rest = state.watchlist.filter((x) => !block.includes(x));
+        const rest = WL.list.filter((x) => !block.includes(x));
         const next = order.slice(order.indexOf(d.sym) + 1).find((x) => isSection(x));
         rest.splice(next ? rest.indexOf(next) : rest.length, 0, ...block);
-        state.watchlist = rest;
+        WL.list = rest;
       } else {
         // a folded section's symbols aren't on screen: they move with their header
         const hidden = Object.fromEntries(wlGroups().filter((g) => g.sec).map((g) => [g.sec, g.items.filter((x) => !order.includes(x))]));
         const full = order.flatMap((x) => (isSection(x) ? [x, ...(hidden[x] || [])] : [x]));
-        state.watchlist = full.concat(state.watchlist.filter((x) => !full.includes(x)));
+        WL.list = full.concat(WL.list.filter((x) => !full.includes(x)));
       }
-      if (state.wl.sort) { state.wl.sort = null; toast('Sorting turned off: the watchlist keeps your order.', 'info', 3000); }
+      if (WL.cfg.sort) { WL.cfg.sort = null; toast('Sorting turned off: the watchlist keeps your order.', 'info', 3000); }
       save();
     }
     renderWatchlist();
@@ -419,9 +527,9 @@ function wlDragStart(e, row, sym) {
   window.addEventListener('pointercancel', end);
 }
 function moveInWatchlist(sym, where) {
-  const rest = state.watchlist.filter((x) => x !== sym);
-  state.watchlist = where === 'top' ? [sym, ...rest] : [...rest, sym];
-  if (state.wl.sort) state.wl.sort = null;
+  const rest = WL.list.filter((x) => x !== sym);
+  WL.list = where === 'top' ? [sym, ...rest] : [...rest, sym];
+  if (WL.cfg.sort) WL.cfg.sort = null;
   save(); renderWatchlist();
 }
 // right-click a symbol: flags, other watchlists, compare, a note, sections, add a symbol, arrange, remove
@@ -444,25 +552,25 @@ function showWlRowMenu(sym, e) {
   const item = (icon, label, fn, { cls = '', keys = '' } = {}) => menu.appendChild(h('button', { class: 'ctx-item with-ico ' + cls, onclick: () => { hideMenus(); fn(); } },
     menuIcon(icon), h('span', { class: 'ctx-label' }, label), keys ? h('span', { class: 'ctx-keys muted' }, keys) : null));
   const sep = () => menu.appendChild(h('div', { class: 'ctx-sep' }));
-  const flag = state.wl.flags[sym], i = state.watchlist.indexOf(sym);
+  const flag = state.wl.flags[sym], i = WL.list.indexOf(sym);
   item('open', 'Open ' + name, () => openSymbol(sym));
   sep();
   item('flag', `${flag ? 'Unflag' : 'Flag'} ${name}`, () => setFlag(sym, flag ? null : state.wl.lastFlag || 'red'), { keys: 'Alt+Enter' });
   menu.appendChild(h('div', { class: 'ctx-flags' }, Object.entries(WL_FLAGS).map(([k, c]) => h('button', { class: 'ctx-flag' + (flag === k ? ' on' : ''), title: `${k[0].toUpperCase() + k.slice(1)} flag`, style: `--flag: ${c}`, onclick: () => { hideMenus(); setFlag(sym, flag === k ? null : k); } }))));
-  if (wlSyms().some((x) => state.wl.flags[x])) item('flag', 'Unflag all symbols', () => { for (const x of wlSyms()) delete state.wl.flags[x]; save(); renderWatchlist(); });
+  if (wlSyms(WL.list).some((x) => state.wl.flags[x])) item('flag', 'Unflag all symbols', () => { for (const x of wlSyms(WL.list)) delete state.wl.flags[x]; save(); renderWatchlist(); });
   sep();
   // another watchlist: a submenu with your other lists (✓ where it's in already) and a new list
   const sub = h('div', { class: 'ctx ctx-sub' });
   state.watchlists.forEach((w, k) => {
-    if (k === state.wlIndex) return;
+    if (k === WL.idx) return;
     const has = w.list.includes(sym);
-    sub.appendChild(h('button', { class: 'ctx-item', disabled: has ? '' : null, onclick: () => { hideMenus(); if (!has) { w.list.push(sym); save(); toast(`${name} added to "${w.name}".`, 'info', 2500); } } }, (has ? '✓ ' : ' ') + w.name));
+    sub.appendChild(h('button', { class: 'ctx-item', disabled: has ? '' : null, onclick: () => { hideMenus(); if (!has) { w.list.push(sym); save(); renderWatchlist(); startTickers(); toast(`${name} added to "${w.name}".`, 'info', 2500); } } }, (has ? '✓ ' : ' ') + w.name));
   });
   sub.appendChild(h('button', { class: 'ctx-item', onclick: async () => {
     hideMenus();
     const nm = await askText('New watchlist', '', 'e.g. "Majors", "Hyperliquid", "Stocks"');
     if (!nm) return;
-    state.watchlists[state.wlIndex].list = state.watchlist;
+    state.watchlists[WL.idx].list = WL.list;
     state.watchlists.push({ name: nm.slice(0, 40), list: [sym] });
     save(); toast(`New list "${nm.slice(0, 40)}" with ${name}. Switch lists by clicking the watchlist's name.`, 'info', 3500);
   } }, ' New list…'));
@@ -478,9 +586,9 @@ function showWlRowMenu(sym, e) {
   item('section', 'Add section', () => addWlSection(sym));
   item('add', 'Add symbol', () => addToWatchlist(sym));
   sep();
-  if (i > 0 || state.wl.sort) item('up', 'Move to top', () => moveInWatchlist(sym, 'top'));
-  if (i < state.watchlist.length - 1 || state.wl.sort) item('down', 'Move to bottom', () => moveInWatchlist(sym, 'bottom'));
-  item('trash', 'Remove from watchlist', () => { state.watchlist = state.watchlist.filter((s) => s !== sym); save(); renderWatchlist(); startTickers(); }, { cls: 'danger' });
+  if (i > 0 || WL.cfg.sort) item('up', 'Move to top', () => moveInWatchlist(sym, 'top'));
+  if (i < WL.list.length - 1 || WL.cfg.sort) item('down', 'Move to bottom', () => moveInWatchlist(sym, 'bottom'));
+  item('trash', 'Remove from watchlist', () => { WL.list = WL.list.filter((s) => s !== sym); save(); renderWatchlist(); startTickers(); }, { cls: 'danger' });
   placeMenu(menu, e);
 }
 // a note on a symbol: shown as a small icon in the watchlist (hover it to read, click to edit)
@@ -503,22 +611,23 @@ function updateQuote(sym, c, o, vq) {
   const prev = quotes[sym];
   quotes[sym] = { c, o, vq: vq > 0 ? vq : prev ? prev.vq : undefined };
   wlResortSoon();
-  const row = document.querySelector(`.wl-row[data-sym="${sym}"]`);
-  if (!row) { if (state.wl.tab !== 'all' && state.watchlist.includes(sym)) wlResortSoon(); return; }
-  const q = quotes[sym], cell = (c2) => row.querySelector(c2);
-  if (cell('.wl-last')) setLast(cell('.wl-last'), fmtLast(sym, c), prev && prev.c !== c ? (c > prev.c ? 1 : -1) : 0);
-  if (cell('.wl-abs')) cell('.wl-abs').textContent = fmtAbs(sym, q);
-  if (cell('.wl-chg')) cell('.wl-chg').textContent = fmtChg(q);
-  if (cell('.wl-vol') && q.vq > 0) cell('.wl-vol').textContent = fmtVol(q.vq);
-  row.classList.toggle('is-up', c >= o);
-  row.classList.toggle('is-down', c < o);
+  const q = quotes[sym];
+  for (const row of document.querySelectorAll(`.wl-row[data-sym="${sym}"]`)) { // (it can be in more than one pane)
+    const cell = (c2) => row.querySelector(c2);
+    if (cell('.wl-last')) setLast(cell('.wl-last'), fmtLast(sym, c), prev && prev.c !== c ? (c > prev.c ? 1 : -1) : 0);
+    if (cell('.wl-abs')) cell('.wl-abs').textContent = fmtAbs(sym, q);
+    if (cell('.wl-chg')) cell('.wl-chg').textContent = fmtChg(q);
+    if (cell('.wl-vol') && q.vq > 0) cell('.wl-vol').textContent = fmtVol(q.vq);
+    row.classList.toggle('is-up', c >= o);
+    row.classList.toggle('is-down', c < o);
+  }
 }
 
 async function startTickers() {
   if (PREVIEW) return;
   if (tickStop) tickStop();
   tickStop = null;
-  const syms = [...new Set([...wlSyms(), ...priceAlerts().filter((a) => a.active).map((a) => a.symbol), ...paperSyms()])]
+  const syms = [...new Set([...allWlSyms(), ...priceAlerts().filter((a) => a.active).map((a) => a.symbol), ...paperSyms()])]
     .filter((s) => !isDemo(s) && !s.startsWith('CSV:') && !isStock(s) && !exOf(s));
   pollStockQuotes();
   pollExQuotes();
@@ -539,7 +648,7 @@ async function pollExQuotes() {
   if (PREVIEW) return;
   const alertSyms = priceAlerts().filter((a) => a.active && exOf(a.symbol) && !servedByServer(a)).map((a) => a.symbol);
   const tradeSyms = paperSyms().filter(exOf);
-  const syms = [...new Set([...wlSyms().filter(exOf), ...alertSyms, ...tradeSyms])];
+  const syms = [...new Set([...allWlSyms().filter(exOf), ...alertSyms, ...tradeSyms])];
   if (!syms.length) return;
   await Promise.all(syms.map(async (sym) => {
     let q;
@@ -818,7 +927,7 @@ setInterval(runLocalScreens, 60e3);
 setTimeout(runLocalScreens, 15e3);
 
 const coinsOfInterest = () => {
-  const mine = [active.symbol, ...wlSyms()].map((x) => DV.coinOf(x)).filter(Boolean);
+  const mine = [active.symbol, ...allWlSyms()].map((x) => DV.coinOf(x)).filter(Boolean);
   return [...new Set([...mine, ...MAJORS])];
 };
 async function marketFunding(box) {
@@ -876,7 +985,7 @@ async function marketRsi(box) {
     let res = market.rsi[key];
     if (!res || Date.now() - res.at > 120e3) {
       let syms;
-      if (uniSel.value === 'wl') syms = wlSyms().filter((x) => !isDemo(x) && !x.startsWith('CSV:')).slice(0, 60);
+      if (uniSel.value === 'wl') syms = allWlSyms().filter((x) => !isDemo(x) && !x.startsWith('CSV:')).slice(0, 60);
       else {
         try {
           const rows = await MD.getJSON('https://data-api.binance.vision/api/v3/ticker/24hr?type=MINI', 'Binance', true);

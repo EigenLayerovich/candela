@@ -121,6 +121,11 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 - **Up to 16 charts**: the layout menu has 4×2, 3×3, 4×3 and 4×4 grids.
 - **Several watchlists**: click the watchlist's name for your lists, *New list…*, *Copy this list…*,
   *Rename…* and *Delete*.
+- **Up to three watchlists side by side**: ⋯ (or the watchlist's name) → *Side by side* → *Show "…" beside*
+  or *New list beside…*. Each list gets its own column left of the side panel, with its own tabs, sorting,
+  **+** and ⋯ menu; drag a column's left edge to resize it. Picking a list that another column shows swaps the
+  two. ⋯ → *Close this pane* hides a column (the list is kept). On phones and narrow windows only the side
+  panel's list is shown.
 - **Watchlist**: each row has the symbol's logo, the last price, the 24h change and the change in percent;
   the digits that changed with the last tick light up green or red. *All / Gainers / Losers / Flagged* tabs,
   and sorting by any column (click its header; again to reverse; a third time for your own order). The **⋯**
@@ -252,7 +257,10 @@ Star tools (★ in the menus) to collect them under the **heart** button.
   profile, Anchored volume profile (with point of control and the 70% value area). **Smart money**: Fair
   value gap (click the middle candle of a three-candle gap; the box runs right until the price fills it) and
   Order block (click a candle; it holds until a close through its far side). **Measurers**: Price
-  range, Date range, Date and price range.
+  range, Date range, Date and price range. Each shows its two end prices (beside the box) and its two end
+  dates (above or below it) as well as the change, the bars and the time; select one and its price span and
+  time span are highlighted on the axes with both ends labeled. The quick measurement (`Shift` + click) does the
+  same.
 - **Brushes**: Brush, Highlighter. **Arrows**: Arrow marker, Arrow, Arrow mark up/down (with optional text).
   **Shapes**: Rectangle, Rotated rectangle, Path, Circle, Ellipse, Polyline, Triangle, Arc, Curve, Double curve.
 - **Text**.

@@ -1,4 +1,9 @@
-## New in 1.42.0
+## New in 1.43.0
+
+- **Up to three watchlists side by side**: ⋯ → *Side by side* → *Show "…" beside* (or *New list beside…*). Each column has its own tabs, sorting, + and ⋯, and can be resized; *Close this pane* hides it again.
+- **Measurers show their ends**: *Price range*, *Date range* and *Date and price range* (and the Shift+click measurement) now label both end prices and both end dates, and a selected one is highlighted on the price and time axes.
+
+## In 1.42.0
 
 - **Black theme**, now the default dark theme: a true black background. The dark blue one is still there as *Dark blue*.
 - **Pick a theme from previews**: Chart settings shows each theme as a small chart; right-click the moon button for the same picker (on a phone: More → *Theme*).

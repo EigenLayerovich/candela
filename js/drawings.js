@@ -807,6 +807,21 @@
 
   // ---- measurers
   function rangeBox(g, P, c) { g.rect(P[0], P[1], { fill: alpha(c, 0.14), stroke: false }); }
+  // the two end prices beside the box (right of it, or left when it's at the chart's right edge)
+  function endPrices(g, P, d, c) {
+    const api = g.api, xr = Math.max(P[0].x, P[1].x), xl = Math.min(P[0].x, P[1].x), right = xr + 90 < api.plotW;
+    const o = { align: right ? 'left' : 'right', size: 10, bg: alpha(c, 0.9) };
+    for (const k of [0, 1]) g.text(api.fmt(d.pts[k].p), right ? xr + 4 : xl - 4, P[k].y, o);
+  }
+  // the two end dates at the box's corners, above it (top) or below it; one "from → to" pill when it's narrow
+  function endDates(g, P, d, c, top) {
+    const api = g.api, f = api.fmtT, o = { size: 10, bg: alpha(c, 0.9), base: top ? 'bottom' : 'top' };
+    const k0 = P[0].x <= P[1].x ? 0 : 1, k1 = 1 - k0, y = top ? Math.min(P[0].y, P[1].y) - 4 : Math.max(P[0].y, P[1].y) + 4;
+    const a = f(d.pts[k0].t), b = f(d.pts[k1].t);
+    if (P[k1].x - P[k0].x < (a.length + b.length) * 6 + 24) { g.text(`${a}  →  ${b}`, (P[0].x + P[1].x) / 2, y, { ...o, align: 'center' }); return; }
+    g.text(a, P[k0].x, y, { ...o, align: 'left' });
+    g.text(b, P[k1].x, y, { ...o, align: 'right' });
+  }
   const duration = (ms) => { ms = Math.abs(ms); const d = Math.floor(ms / 86400e3), h = Math.floor((ms % 86400e3) / 3600e3), m = Math.floor((ms % 3600e3) / 60e3); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
   tool('pricerange', {
     name: 'Price range',
@@ -816,6 +831,7 @@
       g.line({ x: xm, y: P[0].y }, { x: xm, y: P[1].y }, { color: c, width: 1, dash: false });
       g.arrowHead({ x: xm, y: P[0].y }, { x: xm, y: P[1].y }, { color: c, size: 8 });
       g.label(`${sgn(b.p - a.p, api.dec)} (${sgn(pct(a.p, b.p))}%)`, xm, Math.min(P[0].y, P[1].y) + (up ? -6 : Math.abs(P[1].y - P[0].y) + 6), { base: up ? 'bottom' : 'top', bg: c });
+      endPrices(g, P, d, c);
     },
   });
   tool('daterange', {
@@ -829,6 +845,7 @@
       if (i0 > i1) [i0, i1] = [i1, i0];
       for (let i = Math.max(0, i0); i <= Math.min(api.bars.length - 1, i1); i++) vol += api.bars[i].v || 0;
       g.label([`${Math.abs(i1 - i0)} bars, ${duration(b.t - a.t)}`, vol ? `Vol ${api.compact(vol)}` : ''].filter(Boolean), (P[0].x + P[1].x) / 2, Math.max(P[0].y, P[1].y) + 6, { base: 'top', bg: c });
+      endDates(g, P, d, c, true);
     },
   });
   tool('measure', {
@@ -841,6 +858,8 @@
       g.line({ x: P[0].x, y: ym }, { x: P[1].x, y: ym }, { color: c, width: 1, dash: false });
       const bars = Math.round(api.idx(b.t) - api.idx(a.t));
       g.label([`${sgn(b.p - a.p, api.dec)} (${sgn(pct(a.p, b.p))}%)`, `${bars} bars, ${duration(b.t - a.t)}`], xm, up ? Math.min(P[0].y, P[1].y) - 6 : Math.max(P[0].y, P[1].y) + 6, { base: up ? 'bottom' : 'top', bg: c });
+      endPrices(g, P, d, c);
+      endDates(g, P, d, c, !up);
     },
   });
 

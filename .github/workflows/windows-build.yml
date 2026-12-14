@@ -190,8 +190,8 @@ jobs:
           sleep 3
           hdiutil detach /tmp/bzk -force || true
 
+      # required: a Mac app that can't update itself isn't released
       - name: Test updating from inside the app (replace itself from a local feed, open again)
-        continue-on-error: true # new: reports a problem without holding back the Mac file
         run: |
           set -e
           v=$(node -p "require('./package.json').version")

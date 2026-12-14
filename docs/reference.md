@@ -20,7 +20,7 @@ The project's files, and the limits to know about.
 - `server.js`: the alert server (also serves the app)
 - `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side
 - `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
-  `preload.js`, `sync.js` (cloud folder sync), icons
+  `preload.js`, `sync.js` (cloud folder sync), `macupdate.js` (the Mac app replacing itself with an update), icons
 - `ios/`: the iPhone and iPad app (Xcode): `WebViewController.swift` (the page and what it can ask of the
   phone), `LocalScheme.swift` (serves the app, relays market data), `CloudSync.swift` (cloud folder sync)
 - `js/app-*.js`: the app shell, in 14 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,

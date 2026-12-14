@@ -1,4 +1,9 @@
-## New in 1.45.0
+## New in 1.46.0
+
+- **The app updates itself**: Windows and Mac now download new versions in the background. If the app is only in the tray or menu bar, it restarts on the new version by itself. With the window open, you get *Restart now*, or it installs when you quit. Help → *Check for updates* looks right away; untick *Update automatically* in the tray menu to choose yourself.
+- **Mac: no more dragging into Applications**: the Mac app now replaces itself with the new version and opens again (when it's in a folder it can write to, like Applications).
+
+## In 1.45.0
 
 - **Cloud sync on iPhone and iPad**: the iPhone app now syncs your watchlists, drawings, layouts, alerts, scripts, notes and settings with your Windows PC and Mac. Turn sync on in the computer app, then on the iPhone tap More → Backup and sync → Choose the folder… and pick the *Baizak Charts* folder in Files (iCloud Drive › Baizak Charts). It saves when you switch away from the app and loads the computers' changes when you come back.
 - **Sync saves when you switch away**: every version now saves pending changes the moment the app goes to the background.

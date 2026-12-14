@@ -7,10 +7,11 @@ contextBridge.exposeInMainWorld('candelaDesktop', {
   notify: (message) => ipcRenderer.send('candela:notify', String(message)),
   version: String(ipcRenderer.sendSync('candela:version') || ''),
   platform: process.platform, // 'win32' or 'darwin'
-  // updates: mode 'install' (Windows installer: the app installs them), 'download' (Mac: the app fetches the
-  // .dmg and opens it) or null (download from GitHub)
+  // updates: mode 'install' (Windows installer: the app installs them), 'replace' (Mac: the app puts the new
+  // version in place of itself), 'download' (Mac, when it can't: it opens the .dmg) or null (from GitHub)
   update: {
     mode: ipcRenderer.sendSync('candela:update-mode'),
+    auto: !!ipcRenderer.sendSync('candela:update-auto'), // updates download and install by themselves
     start: (version) => ipcRenderer.invoke('candela:update-start', String(version || '')),
     state: () => ipcRenderer.invoke('candela:update-state'),
     install: () => ipcRenderer.send('candela:update-install'),

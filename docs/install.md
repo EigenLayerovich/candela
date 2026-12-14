@@ -180,16 +180,28 @@ every computer whose app is open, so with both computers on you get each alert t
 
 ## Updates
 
-The desktop apps (and the page served by `node server.js`) check GitHub for a newer release when they
-start and every 6 hours, and show a small notice with what's new:
+The Windows and Mac apps **update themselves**. A minute after they start, and then every 4 hours, they
+look for a new release and download it in the background. Then:
 
-- **Windows (installed)**: click **Update now**. The app downloads the new version (with a progress bar)
-  and checks it; then click **Restart and update** (or the tray icon → *Restart and update*). It installs
-  quietly and opens again in a few seconds; your charts and alerts are kept. A log is kept in
+- If the app is only running in the tray or menu bar (its window closed), it restarts on the new version
+  right away. It takes a few seconds, comes back in the tray, and your alerts keep running.
+- If its window is open, a small notice says *Baizak Charts x.y.z is ready* with **Restart now**. Or keep
+  working: it installs when you quit Baizak Charts.
+- Your charts, drawings, alerts and settings are kept.
+
+**Help (?) → Check for updates** looks right away. To update only when you choose, untick **Update
+automatically** in the tray icon's menu (on a Mac, the menu-bar icon); the app then shows *Update now* when
+there's a new version.
+
+- **Windows (installed)**: the installer runs quietly in the background. A log is kept in
   `%APPDATA%\Candela\update.log`.
-- **Mac**: click **Download update**. The app downloads the new `.dmg` and opens it: drag Baizak Charts
-  into *Applications* and choose *Replace*, then quit (⌘Q) and open it again. (Installing by itself
-  needs an app signed with a paid Apple Developer ID.)
+- **Mac**: the app isn't signed with a paid Apple Developer ID, so macOS's own updater can't replace it.
+  Instead it downloads the new `.dmg`, and once the app has quit, it copies the new version over itself
+  and opens it again. This needs the app in a folder it can write to: *Applications* is fine for an
+  administrator account. If it can't (for example when it runs straight from the disk image), it opens the
+  `.dmg` for you to drag into *Applications*, as before. The log is in
+  `~/Library/Application Support/Candela/update.log`.
 - **The portable Windows app** and `node server.js`: the notice links to the download.
-
-*Skip this version* hides the notice until the next release.
+- **iPhone and iPad**: apps installed from Xcode can only be updated from Xcode. On your Mac, `git pull`,
+  then press **Run** with the iPhone connected. Your charts are kept.
+- **Web version**: always the latest; reload the page.

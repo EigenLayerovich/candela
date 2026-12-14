@@ -239,6 +239,7 @@ function openHelpMenu(btn) {
   item('Documentation', '', () => openDocs());
   item('Keyboard shortcuts', '?', openShortcuts);
   item("What's new", '', () => openLink(REPO + '/releases'));
+  if ((window.candelaDesktop && window.candelaDesktop.version) || srv.appVersion) item('Check for updates', '', checkUpdatesNow);
   item('Backup and sync…', '', openBackupSync);
   item('Report a problem…', '', openReport);
   const ver = h('div', { class: 'menu-label' }, 'Baizak Charts');

@@ -118,6 +118,7 @@ async function boot() {
   ipcMain.on('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
   ipcMain.on('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
   ipcMain.on('candela:update-mode', (e) => { e.returnValue = updateMode(); });
+  ipcMain.on('candela:update-auto', (e) => { e.returnValue = autoOn(); });
   ipcMain.handle('candela:update-start', (_e, version) => startUpdate(version));
   ipcMain.handle('candela:update-state', () => update);
   // for "Report a problem": the system, and the end of the update log (no keys or tokens are ever written there)
@@ -128,6 +129,7 @@ async function boot() {
     return { os: `${sys} ${os.arch()}${app.isPackaged ? '' : ', not packaged'}`, electron: process.versions.electron, updateMode: updateMode(), log };
   });
   ipcMain.on('candela:update-install', () => installUpdate());
+  autoUpdateSoon(60e3); // then every 4 hours
   // cloud folder sync (desktop/sync.js): the page says what to save, this only touches "<folder>/Baizak Charts"
   const SY = require('./sync.js');
   const guard = (fn) => (...a) => { try { return fn(...a); } catch (e) { return { error: e.message }; } };
@@ -168,7 +170,8 @@ async function boot() {
     });
   }
   // started with Windows: stay in the tray (a Mac login item has no arguments: it opens hidden through the system)
-  const hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden);
+  let hidden = process.argv.includes('--hidden') || (MAC && app.getLoginItemSettings().wasOpenedAsHidden);
+  if (fs.existsSync(startHiddenFile())) { hidden = true; fs.rmSync(startHiddenFile(), { force: true }); updLog('started after an update (in the tray)'); }
   createWindow(!hidden);
 }
 
@@ -224,6 +227,7 @@ function createWindow(show) {
     if (quitting || !prefs.closeToTray) return;
     e.preventDefault();
     win.hide();
+    setTimeout(maybeInstallNow, 30e3); // an update is waiting: install it while nobody is looking
     if (!prefs.trayHintShown) {
       prefs.trayHintShown = true;
       savePrefs();
@@ -260,7 +264,7 @@ function refreshTrayMenu() {
   const login = app.getLoginItemSettings(MAC ? undefined : loginItem());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Baizak Charts', click: showWindow },
-    ...(update.state === 'ready' && !update.file ? [{ label: `Restart and update to ${update.version}`, click: installUpdate }] : []),
+    ...(update.state === 'ready' && !update.manual ? [{ label: `Restart and update to ${update.version}`, click: () => installUpdate() }] : []),
     { type: 'separator' },
     {
       label: 'Keep running when the window is closed', type: 'checkbox', checked: prefs.closeToTray,
@@ -270,18 +274,39 @@ function refreshTrayMenu() {
       label: MAC ? 'Open at login (in the menu bar)' : 'Start with Windows (in the tray)', type: 'checkbox', checked: !!login.openAtLogin,
       click: (item) => { app.setLoginItemSettings(MAC ? { openAtLogin: item.checked, openAsHidden: true } : { ...loginItem(), openAtLogin: item.checked }); refreshTrayMenu(); },
     },
+    ...(updateMode() ? [{
+      label: 'Update automatically', type: 'checkbox', checked: autoOn(),
+      click: (item) => { prefs.autoUpdate = item.checked; savePrefs(); if (item.checked) autoUpdateSoon(3000); },
+    }] : []),
     { type: 'separator' },
     { label: 'Quit Baizak Charts', click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
 // ---------------------------------------------------------------- updates
-// Windows (installed): download and install from the app (electron-updater; the release carries latest.yml).
-// Mac: the app isn't signed with an Apple Developer ID, so macOS won't let it replace itself: it downloads
-// the new .dmg and opens it. The portable .exe and unpacked runs keep the "download from GitHub" link.
+// The app looks for a new version by itself (a minute after it starts, then every 4 hours), downloads it in
+// the background and installs it on the next restart: right away when it's only running in the tray (it comes
+// back in the tray), when you click "Restart now", or when you quit it. Tray menu: "Update automatically".
+//  - Windows (installed): electron-updater (the release carries latest.yml).
+//  - Mac: the app isn't signed with an Apple Developer ID, so macOS's own updater won't replace it. It
+//    downloads the new .dmg, and once the app has quit a small script copies the new app over the old one and
+//    opens it again ("replace"). Where it can't (running from the disk image, or from a folder it can't write
+//    to), it opens the .dmg for you to drag into Applications ("download").
+//  - The portable .exe and unpacked runs keep the "download from GitHub" link.
 const RELEASES = 'https://github.com/EigenLayerovich/candela/releases';
-const updateMode = () => (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? null : 'install') : MAC ? 'download' : null);
-let update = { state: 'idle' }, updater = null;
+const FEED = () => process.env.BAIZAK_UPDATE_FEED || RELEASES + '/latest/download';
+const macBundle = () => path.resolve(process.execPath, '..', '..', '..'); // …/Baizak Charts.app
+function macCanReplace() {
+  const b = macBundle();
+  if (!/\.app$/.test(b) || b.includes('/AppTranslocation/') || b.startsWith('/Volumes/')) return false;
+  try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return true; } catch (e) { return false; }
+}
+const updateMode = () => (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? null : 'install') : MAC ? (macCanReplace() ? 'replace' : 'download') : null);
+const autoOn = () => prefs.autoUpdate !== false;
+const verParts = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
+const isNewer = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+const startHiddenFile = () => path.join(app.getPath('userData'), 'start-hidden');
+let update = { state: 'idle' }, updater = null, updateLaunched = false, autoTimer = null;
 const updLog = (...a) => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} ${a.join(' ')}\n`); } catch (e) { /* ignore */ } };
 function setUpdate(u) {
   update = u;
@@ -292,38 +317,60 @@ function setUpdate(u) {
 function getUpdater() {
   if (updater) return updater;
   const { autoUpdater } = require('electron-updater');
-  autoUpdater.autoDownload = false;          // only when you click "Update now"
-  autoUpdater.autoInstallOnAppQuit = false;  // and installed when you click "Restart and update"
-  autoUpdater.setFeedURL({ provider: 'generic', url: process.env.BAIZAK_UPDATE_FEED || RELEASES + '/latest/download' });
+  autoUpdater.autoDownload = false;          // downloads are started here (startUpdate)
+  autoUpdater.autoInstallOnAppQuit = false;  // and installed here, after the alert server has stopped
+  autoUpdater.setFeedURL({ provider: 'generic', url: FEED() });
   autoUpdater.logger = { info: (m) => updLog('updater:', m), warn: (m) => updLog('updater warn:', m), error: (m) => updLog('updater error:', m), debug() {} };
   autoUpdater.on('download-progress', (p) => setUpdate({ state: 'downloading', version: update.version, percent: Math.floor(p.percent || 0) }));
   autoUpdater.on('update-downloaded', (info) => setUpdate({ state: 'ready', version: info.version }));
   updater = autoUpdater;
   return updater;
 }
-async function startUpdate(wanted) {
+// the newest version in the feed (latest.yml is the same for Windows and Mac)
+async function feedVersion() {
+  const r = await net.fetch(FEED() + '/latest.yml', { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const m = /^version:\s*['"]?(\d+\.\d+\.\d+)/m.exec(await r.text());
+  return m ? m[1] : null;
+}
+// wanted: the version the page saw on GitHub (empty: ask the feed). auto: started by the app itself, so a
+// failure just means "try again later" (no error shown)
+async function startUpdate(wanted, auto = false) {
   const mode = updateMode();
   if (!mode || update.state === 'downloading' || update.state === 'checking' || update.state === 'ready') return update;
   try {
     if (mode === 'install') {
       setUpdate({ state: 'checking' });
       const u = getUpdater(), r = await u.checkForUpdates();
-      if (!r || !r.isUpdateAvailable) { setUpdate({ state: 'none' }); return update; }
+      if (!r || !r.isUpdateAvailable) { setUpdate({ state: 'none', version: app.getVersion() }); return update; }
       setUpdate({ state: 'downloading', version: r.updateInfo.version, percent: 0 });
       await u.downloadUpdate();
-    } else await downloadDmg(String(wanted || '').replace(/[^\d.]/g, ''));
+    } else {
+      let v = String(wanted || '').replace(/[^\d.]/g, '');
+      if (!v) {
+        setUpdate({ state: 'checking' });
+        v = await feedVersion();
+        if (!v || !isNewer(v, app.getVersion())) { setUpdate({ state: 'none', version: app.getVersion() }); return update; }
+      }
+      await downloadDmg(v, mode === 'download');
+    }
   } catch (e) {
-    setUpdate({ state: 'error', version: update.version, message: e.friendly ? e.message : 'The download failed. Check your connection and try again, or download it from GitHub.' });
     updLog('update failed:', e && e.stack ? e.stack : e);
+    if (auto) setUpdate({ state: 'idle' });
+    else setUpdate({ state: 'error', version: update.version, message: e.friendly ? e.message : 'The download failed. Check your connection and try again, or download it from GitHub.' });
   }
+  if (update.state === 'ready') setTimeout(maybeInstallNow, 2000);
   return update;
 }
-// Mac: the new .dmg into Downloads, then open it in Finder
-async function downloadDmg(version) {
+// Mac: the new .dmg. manual: into Downloads and opened in Finder (you drag it into Applications); otherwise
+// kept with the app's data until it's installed
+async function downloadDmg(version, manual) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Object.assign(new Error('Unknown version'), { friendly: true });
-  const name = `Baizak-Charts-${version}-mac.dmg`, file = path.join(app.getPath('downloads'), name);
+  const name = `Baizak-Charts-${version}-mac.dmg`, dir = manual ? app.getPath('downloads') : path.join(app.getPath('userData'), 'updates');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, name);
   setUpdate({ state: 'downloading', version, percent: 0 });
-  const res = await net.fetch(`${RELEASES}/download/v${version}/${name}`);
+  const res = await net.fetch(`${FEED()}/${name}`);
   if (res.status === 404) throw Object.assign(new Error(`The Mac version of ${version} is still being built. Try again in a little while.`), { friendly: true });
   if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
   const total = +res.headers.get('content-length') || 0, out = fs.createWriteStream(file + '.part'), reader = res.body.getReader();
@@ -337,16 +384,49 @@ async function downloadDmg(version) {
     if (pct !== last) { last = pct; setUpdate({ state: 'downloading', version, percent: pct }); }
   }
   await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
+  if (total && got !== total) throw new Error(`The download stopped early (${got} of ${total} bytes)`);
   fs.renameSync(file + '.part', file);
-  setUpdate({ state: 'ready', version, file });
-  shell.openPath(file);
+  setUpdate({ state: 'ready', version, file, manual: !!manual });
+  if (manual) shell.openPath(file);
 }
-function installUpdate() {
-  if (update.state !== 'ready') return;
-  if (update.file) { shell.openPath(update.file); return; } // Mac: show the disk image again
+// Mac: once this app has quit, put the new version in place of this one (and open it again)
+function macReplace(relaunch, hidden) {
+  const dir = path.join(app.getPath('userData'), 'updates'), file = path.join(dir, 'install.sh');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, require('./macupdate.js').script({ pid: process.pid, dmg: update.file, app: macBundle(),
+    log: path.join(app.getPath('userData'), 'update.log'), version: update.version, relaunch, hidden }));
+  require('child_process').spawn('/bin/bash', [file], { detached: true, stdio: 'ignore' }).unref();
+}
+// restart on the new version now (hidden: it comes back in the tray only)
+function installUpdate(hidden = false) {
+  if (update.state !== 'ready' || updateLaunched) return;
+  if (update.manual) { shell.openPath(update.file); return; } // Mac: show the disk image again
   updLog('installing', update.version);
+  updateLaunched = true;
+  if (hidden) try { fs.writeFileSync(startHiddenFile(), '1'); } catch (e) { /* opens with its window then */ }
   quitting = true; // let the window close
+  if (MAC) { macReplace(true, hidden); app.quit(); return; }
   getUpdater().quitAndInstall(true, true); // quietly, then start the new version
+}
+// nobody is looking (only in the tray): restart on the new version right away, back in the tray
+function maybeInstallNow() {
+  if (update.state === 'ready' && !update.manual && autoOn() && !process.env.BAIZAK_UPDATE_SELFTEST && (!win || win.isDestroyed() || !win.isVisible())) installUpdate(true);
+}
+// quitting with a downloaded update: install it on the way out (after the alert server has stopped)
+function installOnQuit() {
+  if (update.state !== 'ready' || update.manual || updateLaunched || !autoOn()) return false;
+  updateLaunched = true;
+  updLog('installing on quit', update.version);
+  if (MAC) { macReplace(false); return false; }
+  try { getUpdater().quitAndInstall(true, false); return true; } catch (e) { updLog('install on quit failed:', e.message); return false; }
+}
+function autoUpdateSoon(ms) { clearTimeout(autoTimer); autoTimer = setTimeout(autoUpdate, ms); }
+async function autoUpdate() {
+  autoUpdateSoon(4 * 3600e3);
+  if (!autoOn() || !updateMode() || process.env.BAIZAK_UPDATE_SELFTEST) return;
+  if (update.state === 'ready') { maybeInstallNow(); return; }
+  if (update.state === 'none' || update.state === 'error') update = { state: 'idle' };
+  await startUpdate('', true);
 }
 
 // ---------------------------------------------------------------- notifications
@@ -367,6 +447,6 @@ app.on('will-quit', (e) => {
   // begun, so exit directly when done (windows are already closed at this point).
   e.preventDefault();
   stopping = true;
-  server.stop().finally(() => app.exit(0));
+  server.stop().finally(() => { if (!installOnQuit()) app.exit(0); });
 });
 app.on('window-all-closed', () => { /* stay in the tray */ });

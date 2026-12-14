@@ -190,6 +190,43 @@ jobs:
           sleep 3
           hdiutil detach /tmp/bzk -force || true
 
+      - name: Test updating from inside the app (replace itself from a local feed, open again)
+        continue-on-error: true # new: reports a problem without holding back the Mac file
+        run: |
+          set -e
+          v=$(node -p "require('./package.json').version")
+          dmg="dist/Baizak-Charts-$v-mac.dmg"
+          app="$HOME/Applications/Baizak Charts.app"
+          # installed where it can replace itself
+          mkdir -p "$HOME/Applications"
+          hdiutil attach "$dmg" -nobrowse -mountpoint /tmp/bzk2
+          ditto "/tmp/bzk2/Baizak Charts.app" "$app"
+          hdiutil detach /tmp/bzk2 -force
+          touch "$app/.before-update"
+          # a feed that offers "99.0.0": this same disk image
+          mkdir -p feed
+          cp "$dmg" feed/Baizak-Charts-99.0.0-mac.dmg
+          printf 'version: 99.0.0\n' > feed/latest.yml
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory feed > /tmp/feed.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8099/latest.yml > /dev/null && break; sleep 1; done
+          log="$HOME/Library/Application Support/Candela/update.log"
+          rm -f "$log"
+          BAIZAK_UPDATE_FEED=http://127.0.0.1:8099 BAIZAK_UPDATE_SELFTEST=1 "$app/Contents/MacOS/Baizak Charts" > /tmp/bzk-upd.log 2>&1 &
+          for i in $(seq 1 240); do sleep 1; grep -q 'mac update: installed' "$log" 2>/dev/null && break; done
+          tail -30 "$log" || true
+          grep -q 'mac update: installed' "$log" || { echo 'The app did not replace itself'; tail -30 /tmp/bzk-upd.log; exit 1; }
+          test ! -e "$app/.before-update" || { echo 'The old app is still in place'; exit 1; }
+          test ! -e "$app.old" && test ! -e "$app.new"
+          codesign --verify --deep "$app" && echo 'New version in place, signature (ad-hoc): OK'
+          ok=0
+          for i in $(seq 1 90); do
+            sleep 1
+            if curl -sf http://127.0.0.1:47821/api/status | grep -q candela-alert-server; then ok=1; break; fi
+          done
+          [ $ok = 1 ] || { echo 'The new version did not open again'; exit 1; }
+          echo 'Updated from inside the app and opened again: OK'
+          pkill -f 'Baizak Charts.app/Contents/MacOS/Baizak Charts' || true
+
       # GitHub's Mac machines are sometimes scarce: the Mac file joins the release on its own, so the
       # Windows files don't wait for it
       - name: Add the Mac file to the release

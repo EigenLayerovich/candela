@@ -221,7 +221,7 @@ function openPhoneMore() {
       ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()], ['Screener alerts', () => openScreenAlerts()]]],
     ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
     ['App', [['Chart settings', click('settingsBtn')], ['Theme', openThemes], ['Alert server and notifications', click('serverBtn')]]],
-    ['Help', [['Documentation', () => openDocs()], ['Report a problem', openReport]]],
+    ['Help', [['Documentation', () => openDocs()], ['Backup and sync', openBackupSync], ['Report a problem', openReport]]],
   ];
   let m;
   const body = h('div', { class: 'pm-list' }, groups.map(([title, items]) => h('div', { class: 'pm-group' }, h('div', { class: 'menu-label' }, title),

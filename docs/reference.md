@@ -20,10 +20,11 @@ The project's files, and the limits to know about.
 - `server.js`: the alert server (also serves the app)
 - `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side
 - `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
-  `preload.js`, icons
-- `js/app-*.js`: the app shell, in 13 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
-  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, boot): chart layouts and sync,
-  the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, the phone layout
+  `preload.js`, `sync.js` (cloud folder sync), icons
+- `js/app-*.js`: the app shell, in 14 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, boot): chart layouts and sync,
+  the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, backup and cloud
+  sync, the phone layout
 
 ## Limits
 

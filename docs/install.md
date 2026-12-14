@@ -140,6 +140,36 @@ Then open http://localhost:8000.
 Without Node, any static web server works too (`python3 -m http.server 8000`), or open `index.html`
 directly. Everything works the same, except alerts only run while the page is open.
 
+## Backup and sync between computers
+
+Your watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings can move with you
+from the Windows app to the Mac app (and back), much like signing in elsewhere.
+
+**Keep them in sync (Windows and Mac apps).** It works through a cloud folder you already use: iCloud
+Drive, OneDrive, Dropbox or Google Drive. Baizak Charts saves your setup there, and your cloud service
+copies it to your other computer.
+
+1. On the first computer, click the **cloud** button in the top bar (or **?** → *Backup and sync…*) and pick
+   your cloud (or *Another folder…*). A green dot on the cloud button means it's syncing.
+2. On the other computer, install that cloud's app if needed (iCloud for Windows, OneDrive for Mac…), open
+   Baizak Charts, and pick **the same cloud**. It asks whether to load the setup from the first computer
+   (*Load it on this computer*) or replace it with this one's.
+
+From then on, changes are saved a few seconds after you make them. The other computer loads them when it
+starts. If it's already open, it shows *"… saved changes to your setup"* with **Load them**. If both
+computers changed things before syncing, you choose which setup to keep; the other one is kept as a
+backup. The files are in a *Baizak Charts* folder inside your cloud folder: `sync.json`, and *Backups*
+with a copy per hour and computer (the newest 40), which you can restore under **Earlier backups**.
+
+**Backup file (every version, also the web version and iPhone).** *Save a backup file* puts everything in
+one `.json` file. *Restore from a file…* loads one on any device: email it, put it on a USB stick or
+AirDrop it.
+
+A restore replaces the setup on that device, and the alerts move to that computer's alert server. **Undo
+the last restore** brings back what you had before. Not included: your Twelve Data key, the alert server's
+notification setup (Telegram, phone) and cached candles, so set those up once on each device. Alerts run on
+every computer whose app is open, so with both computers on you get each alert twice.
+
 ## Updates
 
 The desktop apps (and the page served by `node server.js`) check GitHub for a newer release when they

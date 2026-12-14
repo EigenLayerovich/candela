@@ -203,6 +203,27 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 /* ---------- side panel ---------- */
 .side { width: var(--side-w, 360px); position: relative; flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--border); min-height: 0; }
 .side.closed { display: none; }
+/* Backup and sync */
+.sync-btn { position: relative; }
+.sync-btn::after { content: ''; position: absolute; right: 5px; top: 6px; width: 7px; height: 7px; border-radius: 50%; display: none; box-shadow: 0 0 0 2px var(--panel); }
+.sync-btn[data-state="on"]::after { display: block; background: var(--up); }
+.sync-btn[data-state="pending"]::after { display: block; background: var(--accent); }
+.sync-btn[data-state="conflict"]::after, .sync-btn[data-state="error"]::after { display: block; background: var(--warn); }
+.backup-sync { display: flex; flex-direction: column; gap: 4px; }
+.bs-sec { padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
+.bs-sec h3 { margin: 6px 0 6px; font-size: 13px; }
+.bs-sec p { margin: 0 0 10px; line-height: 1.45; }
+.bs-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bs-status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.bs-status .bs-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); flex: none; }
+.bs-status.warn .bs-dot { background: var(--warn); }
+.bs-path { word-break: break-all; }
+.bs-hist { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
+.bs-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 12px; }
+.bs-note { margin: 8px 0 0; }
+.sync-conflict p { overflow-wrap: anywhere; }
+.sync-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 12px 0; }
+.sync-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 70; display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: var(--shadow); max-width: calc(100vw - 32px); flex-wrap: wrap; }
 /* more watchlists beside the side panel (up to three lists side by side) */
 .side.wl-extra { width: 300px; }
 .side.wl-extra .side-sec { border-bottom: 0; }

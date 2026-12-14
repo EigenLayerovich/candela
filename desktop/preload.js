@@ -1,5 +1,5 @@
 /* What the page can ask of the desktop app: show a Windows notification, which version it is, copy an image,
- * install updates, and details for a problem report. */
+ * install updates, details for a problem report, and cloud folder sync. */
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
@@ -18,4 +18,16 @@ contextBridge.exposeInMainWorld('candelaDesktop', {
   },
   diagnostics: () => ipcRenderer.invoke('candela:diagnostics'), // for "Report a problem"
   copyImage: (dataUrl) => ipcRenderer.invoke('candela:copy-image', String(dataUrl)), // resolves true when copied
+  // cloud folder sync: your setup in a folder iCloud Drive, OneDrive, Dropbox or Google Drive copies around
+  sync: {
+    device: String(ipcRenderer.sendSync('candela:sync-device') || ''),
+    suggest: () => ipcRenderer.invoke('candela:sync-suggest'),
+    pick: () => ipcRenderer.invoke('candela:sync-pick'),
+    read: (folder) => ipcRenderer.invoke('candela:sync-read', String(folder)),
+    write: (folder, text, opts) => ipcRenderer.invoke('candela:sync-write', String(folder), String(text), opts || {}),
+    writeNow: (folder, text, opts) => ipcRenderer.sendSync('candela:sync-write-now', String(folder), String(text), opts || {}),
+    history: (folder) => ipcRenderer.invoke('candela:sync-history', String(folder)),
+    readBackup: (folder, name) => ipcRenderer.invoke('candela:sync-read-backup', String(folder), String(name)),
+    open: (folder) => ipcRenderer.invoke('candela:sync-open', String(folder)),
+  },
 });

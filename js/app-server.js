@@ -158,6 +158,8 @@ async function onServerConnected(d) {
     for (const id of state.serverDeletes) await srvApi('DELETE', '/api/alerts/' + id).catch(() => {});
     state.serverScriptDeletes = [];
     state.serverDeletes = [];
+    // after a restore: the screener alerts this server had make way for the ones in the backup
+    if (state.screenWipe) { for (const r of d.screens || []) await srvApi('DELETE', '/api/screens/' + r.id).catch(() => {}); state.screenWipe = false; save(); }
     // screener alerts made in this tab move to the server (it runs them around the clock)
     for (const r of [...(state.screenAlerts || [])]) {
       try { await srvApi('POST', '/api/screens', r); state.screenAlerts = state.screenAlerts.filter((x) => x !== r); } catch (e) { /* stays here */ }

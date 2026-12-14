@@ -239,6 +239,7 @@ function openHelpMenu(btn) {
   item('Documentation', '', () => openDocs());
   item('Keyboard shortcuts', '?', openShortcuts);
   item("What's new", '', () => openLink(REPO + '/releases'));
+  item('Backup and sync…', '', openBackupSync);
   item('Report a problem…', '', openReport);
   const ver = h('div', { class: 'menu-label' }, 'Baizak Charts');
   menu.appendChild(h('div', { class: 'ctx-sep' }));

@@ -1,4 +1,9 @@
-## New in 1.43.0
+## New in 1.44.0
+
+- **Backup and sync between computers**: the new cloud button in the top bar keeps your watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings the same on your Windows PC and your Mac. It syncs through the iCloud Drive, OneDrive, Dropbox or Google Drive folder you already have: pick the same one on both computers. Changes sync on their own, hourly backups are kept, and if both computers changed things you choose which to keep.
+- **Backup files**: save everything in one file and restore it on any device, the web version too. A restore can be undone.
+
+## In 1.43.0
 
 - **Up to three watchlists side by side**: ⋯ → *Side by side* → *Show "…" beside* (or *New list beside…*). Each column has its own tabs, sorting, + and ⋯, and can be resized; *Close this pane* hides it again.
 - **Measurers show their ends**: *Price range*, *Date range* and *Date and price range* (and the Shift+click measurement) now label both end prices and both end dates, and a selected one is highlighted on the price and time axes.

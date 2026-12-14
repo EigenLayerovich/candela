@@ -203,6 +203,7 @@ if (PREVIEW) state.sideOpen = false;
 let saveTimer;
 const flush = () => {
   clearTimeout(saveTimer);
+  if (window.baizakRestoring) return; // a backup is being restored: the page reloads with it
   if (state.watchlists && state.watchlists[state.wlIndex]) state.watchlists[state.wlIndex].list = state.watchlist; // keep the shown list in its slot
   try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
 };

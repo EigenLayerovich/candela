@@ -128,6 +128,21 @@ async function boot() {
     return { os: `${sys} ${os.arch()}${app.isPackaged ? '' : ', not packaged'}`, electron: process.versions.electron, updateMode: updateMode(), log };
   });
   ipcMain.on('candela:update-install', () => installUpdate());
+  // cloud folder sync (desktop/sync.js): the page says what to save, this only touches "<folder>/Baizak Charts"
+  const SY = require('./sync.js');
+  const guard = (fn) => (...a) => { try { return fn(...a); } catch (e) { return { error: e.message }; } };
+  ipcMain.on('candela:sync-device', (e) => { e.returnValue = SY.device(); });
+  ipcMain.handle('candela:sync-suggest', guard(() => SY.suggest()));
+  ipcMain.handle('candela:sync-pick', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Choose your cloud folder (iCloud Drive, OneDrive, Dropbox, Google Drive…)', properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+  });
+  ipcMain.handle('candela:sync-read', guard((_e, folder) => SY.read(folder)));
+  ipcMain.handle('candela:sync-write', guard((_e, folder, text, opts) => SY.write(folder, String(text), opts || {})));
+  ipcMain.on('candela:sync-write-now', (e, folder, text, opts) => { e.returnValue = guard(() => SY.write(folder, String(text), opts || {}))(); }); // when the window closes
+  ipcMain.handle('candela:sync-history', guard((_e, folder) => SY.history(folder)));
+  ipcMain.handle('candela:sync-read-backup', guard((_e, folder, name) => SY.readBackup(folder, name)));
+  ipcMain.handle('candela:sync-open', guard((_e, folder) => shell.openPath(SY.paths(folder).base)));
   // chart snapshots, to paste into a chat. Electron 45 replaced clipboard.writeImage with the web-style
   // clipboard.write([new ClipboardItem(…)]); older versions still have writeImage.
   ipcMain.handle('candela:copy-image', async (_e, url) => {

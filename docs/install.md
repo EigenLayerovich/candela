@@ -86,7 +86,8 @@ the iPhone clipboard for Telegram or any chat; *Save image*, layout files and CS
 sheet (Save Image, Save to Files, a chat). Alerts run while the app is open and show as iPhone
 notifications; iOS pauses apps in the background, so for alerts around the clock keep the Windows or
 Mac app running and send them to your phone (Alerts → Server: Telegram or ntfy). Interactive Brokers
-needs the desktop app.
+needs the desktop app. Your watchlists, drawings and settings can stay in sync with your computers: see
+*Backup and sync between computers* below.
 
 ## Phone layout
 
@@ -160,6 +161,13 @@ starts. If it's already open, it shows *"… saved changes to your setup"* with 
 computers changed things before syncing, you choose which setup to keep; the other one is kept as a
 backup. The files are in a *Baizak Charts* folder inside your cloud folder: `sync.json`, and *Backups*
 with a copy per hour and computer (the newest 40), which you can restore under **Earlier backups**.
+
+**On iPhone and iPad.** Turn on sync on a computer first. Then in the iPhone app tap *More → Backup and
+sync → Choose the folder…*, and in Files pick the **Baizak Charts** folder the computer made: with iCloud
+Drive that's *iCloud Drive › Baizak Charts*. OneDrive, Dropbox and Google Drive work too when their iPhone
+app is installed and shows up in Files. Tap **Load it on this iPhone**. From then on the iPhone saves your
+changes when you switch away from the app, and loads the computers' changes when you come back to it. You
+pick the folder once; the app remembers it.
 
 **Backup file (every version, also the web version and iPhone).** *Save a backup file* puts everything in
 one `.json` file. *Restore from a file…* loads one on any device: email it, put it on a USB stick or

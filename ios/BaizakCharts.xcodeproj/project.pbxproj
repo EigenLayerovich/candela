@@ -10,6 +10,7 @@
 		B0000000000000000000A001 /* BaizakChartsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F001 /* BaizakChartsApp.swift */; };
 		B0000000000000000000A002 /* WebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F002 /* WebViewController.swift */; };
 		B0000000000000000000A003 /* LocalScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F003 /* LocalScheme.swift */; };
+		B0000000000000000000A006 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F006 /* CloudSync.swift */; };
 		B0000000000000000000A004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B0000000000000000000F004 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -17,6 +18,7 @@
 		B0000000000000000000F001 /* BaizakChartsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaizakChartsApp.swift; sourceTree = "<group>"; };
 		B0000000000000000000F002 /* WebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewController.swift; sourceTree = "<group>"; };
 		B0000000000000000000F003 /* LocalScheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalScheme.swift; sourceTree = "<group>"; };
+		B0000000000000000000F006 /* CloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSync.swift; sourceTree = "<group>"; };
 		B0000000000000000000F004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B0000000000000000000F005 /* BaizakCharts.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BaizakCharts.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -46,6 +48,7 @@
 				B0000000000000000000F001 /* BaizakChartsApp.swift */,
 				B0000000000000000000F002 /* WebViewController.swift */,
 				B0000000000000000000F003 /* LocalScheme.swift */,
+				B0000000000000000000F006 /* CloudSync.swift */,
 				B0000000000000000000F004 /* Assets.xcassets */,
 			);
 			path = BaizakCharts;
@@ -154,6 +157,7 @@
 				B0000000000000000000A001 /* BaizakChartsApp.swift in Sources */,
 				B0000000000000000000A002 /* WebViewController.swift in Sources */,
 				B0000000000000000000A003 /* LocalScheme.swift in Sources */,
+				B0000000000000000000A006 /* CloudSync.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,7 +218,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.44.0;
+				MARKETING_VERSION = 1.45.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -244,7 +248,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.44.0;
+				MARKETING_VERSION = 1.45.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;

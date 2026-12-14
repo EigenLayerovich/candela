@@ -1,4 +1,9 @@
-## New in 1.44.0
+## New in 1.45.0
+
+- **Cloud sync on iPhone and iPad**: the iPhone app now syncs your watchlists, drawings, layouts, alerts, scripts, notes and settings with your Windows PC and Mac. Turn sync on in the computer app, then on the iPhone tap More → Backup and sync → Choose the folder… and pick the *Baizak Charts* folder in Files (iCloud Drive › Baizak Charts). It saves when you switch away from the app and loads the computers' changes when you come back.
+- **Sync saves when you switch away**: every version now saves pending changes the moment the app goes to the background.
+
+## In 1.44.0
 
 - **Backup and sync between computers**: the new cloud button in the top bar keeps your watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings the same on your Windows PC and your Mac. It syncs through the iCloud Drive, OneDrive, Dropbox or Google Drive folder you already have: pick the same one on both computers. Changes sync on their own, hourly backups are kept, and if both computers changed things you choose which to keep.
 - **Backup files**: save everything in one file and restore it on any device, the web version too. A restore can be undone.

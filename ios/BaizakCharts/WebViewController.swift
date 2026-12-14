@@ -4,13 +4,15 @@ import UserNotifications
 
 /// Shows the web app and gives it what a browser tab can't do well on a phone: copying chart images to
 /// the clipboard, notifications for alerts, a share sheet for saved files (snapshots, layouts, CSV),
-/// and the page's own dialogs (prompt, confirm). The page sees this as `window.candelaDesktop`, the
+/// cloud folder sync (CloudSync.swift) and the page's own dialogs (prompt, confirm). The page sees this as
+/// `window.candelaDesktop`, the
 /// same bridge the Windows and Mac apps provide, with platform "ios".
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler,
     WKScriptMessageHandlerWithReply, WKDownloadDelegate, UNUserNotificationCenterDelegate {
 
     private var web: WKWebView!
     private let scheme = LocalScheme()
+    private let cloud = CloudSync()
     private var downloads: [ObjectIdentifier: URL] = [:]
     private static let background = UIColor.black // the default (black) theme
 
@@ -30,13 +32,30 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         let content = config.userContentController
         content.add(self, name: "notify")
         content.addScriptMessageHandler(self, contentWorld: .page, name: "copyImage")
+        content.addScriptMessageHandler(self, contentWorld: .page, name: "sync")
         let versionJS = (try? String(data: JSONEncoder().encode(Self.version), encoding: .utf8)) ?? "\"\""
+        let deviceJS = (try? String(data: JSONEncoder().encode(CloudSync.device), encoding: .utf8)) ?? "\"iPhone\""
         let bridge = """
         window.candelaDesktop = {
           platform: 'ios',
           version: \(versionJS),
           notify: function (m) { window.webkit.messageHandlers.notify.postMessage(String(m)); },
-          copyImage: function (u) { return window.webkit.messageHandlers.copyImage.postMessage(String(u)); }
+          copyImage: function (u) { return window.webkit.messageHandlers.copyImage.postMessage(String(u)); },
+          // cloud folder sync: the "Baizak Charts" folder you pick once in Files (iCloud Drive, OneDrive…)
+          sync: (function () {
+            var call = function (op, extra) { return window.webkit.messageHandlers.sync.postMessage(Object.assign({ op: op }, extra || {})); };
+            return {
+              device: \(deviceJS),
+              pickOnly: true, // no list of cloud folders here: you choose one in Files
+              folderIsBase: true, // the name it gives is the "Baizak Charts" folder itself
+              suggest: function () { return Promise.resolve([]); },
+              pick: function () { return call('pick'); },
+              read: function () { return call('read'); },
+              write: function (f, text, opts) { return call('write', { text: String(text), opts: opts || {} }); },
+              history: function () { return call('history'); },
+              readBackup: function (f, name) { return call('readBackup', { name: String(name) }); }
+            };
+          })()
         };
         document.addEventListener('DOMContentLoaded', function () {
           // the charts handle pinch and swipe themselves: the page itself must not zoom
@@ -72,6 +91,10 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        if message.name == "sync" {
+            cloud.handle(message.body as? [String: Any] ?? [:], from: self, reply: replyHandler)
+            return
+        }
         guard message.name == "copyImage", let url = message.body as? String, let image = Self.image(fromDataURL: url) else {
             replyHandler(false, nil)
             return

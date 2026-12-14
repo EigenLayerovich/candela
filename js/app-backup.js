@@ -131,6 +131,8 @@ let sy = {};
 try { sy = JSON.parse(localStorage.getItem(SY_KEY) || '{}') || {}; } catch (e) { sy = {}; }
 const sySave = () => { try { localStorage.setItem(SY_KEY, JSON.stringify(sy)); } catch (e) { /* ignore */ } renderSyncBtn(); };
 const syOn = () => !!(SYNC && sy.folder);
+// "this computer", or "this iPhone" / "this iPad"
+const HERE = SYNC && /^iP/.test(SYNC.device || '') ? 'this ' + SYNC.device : 'this computer';
 const syRev = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 let syBusy = false, syPending = null, syConflict = null, syError = '';
 const bkSnapName = () => `${SYNCSTAMP()}_${bkDevice().replace(/[^\w.-]+/g, '-').replace(/-+/g, '-')}.json`.slice(0, 120);
@@ -208,12 +210,12 @@ function syBanner(remote) {
 function openSyncConflict(remote) {
   let m;
   const body = h('div', { id: 'syncConflict', class: 'sync-conflict' },
-    h('p', {}, `Both this computer and ${remote.device || 'another computer'} changed your setup since they last synced. Which one should both computers use?`),
+    h('p', {}, `Both ${HERE} and ${remote.device || 'another device'} changed your setup since they last synced. Which one should both use?`),
     h('div', { class: 'sync-choice' },
       h('button', { class: 'btn primary', onclick: () => { m.close(); syApply(remote); } }, `Use ${remote.device || 'the other computer'}'s`),
       h('small', { class: 'muted' }, `Saved ${bkWhen(remote.savedAt)}: ${bkSummary(remote.data)}.`)),
     h('div', { class: 'sync-choice' },
-      h('button', { class: 'btn', onclick: () => { m.close(); syConflict = null; syPush(true); } }, "Keep this computer's"),
+      h('button', { class: 'btn', onclick: () => { m.close(); syConflict = null; syPush(true); } }, `Keep ${HERE}'s`),
       h('small', { class: 'muted' }, `${bkSummary(backupData())}. The other one is kept in Backups.`)));
   m = openModal('Sync: two different setups', body, { wide: true });
 }
@@ -227,12 +229,18 @@ async function syConnect(folder) {
   const body = h('div', { class: 'sync-conflict' },
     h('p', {}, `This folder already has a setup, saved on ${remote.device || 'another computer'} ${bkWhen(remote.savedAt)}.`),
     h('div', { class: 'sync-choice' },
-      h('button', { class: 'btn primary', onclick: () => { m.close(); start(); syApply(remote); } }, 'Load it on this computer'),
-      h('small', { class: 'muted' }, `${bkSummary(remote.data)}. What's on this computer now is replaced (you can undo it).`)),
+      h('button', { class: 'btn primary', onclick: () => { m.close(); start(); syApply(remote); } }, `Load it on ${HERE}`),
+      h('small', { class: 'muted' }, `${bkSummary(remote.data)}. What's on ${HERE} now is replaced (you can undo it).`)),
     h('div', { class: 'sync-choice' },
-      h('button', { class: 'btn', onclick: () => { m.close(); start(); syPush(true).then(renderSyncDialog); } }, "Use this computer's instead"),
+      h('button', { class: 'btn', onclick: () => { m.close(); start(); syPush(true).then(renderSyncDialog); } }, `Use ${HERE}'s instead`),
       h('small', { class: 'muted' }, `${bkSummary(backupData())}. The one in the folder is kept in Backups.`)));
   m = openModal('Turn on sync', body, { wide: true });
+}
+async function syPick() {
+  let p = null;
+  try { p = await SYNC.pick(); } catch (e) { p = { error: e.message }; }
+  if (p && p.error) { toast(p.error, 'error', 6000); return; }
+  if (typeof p === 'string' && p) syConnect(p);
 }
 function syDisconnect() { sy = {}; syPending = syConflict = null; syError = ''; sySave(); document.getElementById('syncBanner')?.remove(); }
 
@@ -244,7 +252,8 @@ if (SYNC) {
   window.addEventListener('focus', () => syCheck());
   setTimeout(() => syCheck(true), 2500);
   // closing the window: save what changed in the last seconds (only if nobody else saved in between)
-  window.addEventListener('pagehide', () => {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) syPush(); else syCheck(); });
+  if (SYNC.writeNow) window.addEventListener('pagehide', () => {
     if (!syOn() || bkRestoring) return;
     const data = backupData(), hash = contentHash(data);
     if (hash === sy.hash) return;
@@ -280,30 +289,34 @@ async function renderSyncDialog() {
   // 1. sync
   if (!SYNC) {
     sec('Sync between computers', h('p', { class: 'muted' }, 'The Windows and Mac apps keep your setup in sync through a cloud folder you already have (iCloud Drive, OneDrive, Dropbox or Google Drive). Here, move it with a backup file: save it, open the app on the other device, and restore it.'));
+  } else if (!syOn() && SYNC.pickOnly) {
+    sec('Sync with your computers',
+      h('p', {}, `Keep the same watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings on ${HERE} as on your Windows PC or Mac. First turn on sync in the computer app, then here tap Choose the folder and, in Files, pick the "Baizak Charts" folder it made: in iCloud Drive that's iCloud Drive › Baizak Charts (OneDrive, Dropbox and Google Drive work too when their app is installed and shows up in Files).`),
+      h('div', { class: 'bs-picks' }, h('button', { class: 'btn primary', onclick: syPick }, 'Choose the folder…')));
   } else if (!syOn()) {
     const picks = h('div', { class: 'bs-picks' }, h('span', { class: 'muted small' }, 'Looking for cloud folders…'));
     sec('Sync between computers',
-      h('p', {}, 'Keep your watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings the same on your Windows PC and your Mac. They are saved in a cloud folder you already use, and your cloud service copies them to the other computer. Pick the same cloud on both computers.'),
+      h('p', {}, 'Keep your watchlists, drawings, layouts, alerts, scripts, paper trading, notes and settings the same on your Windows PC and your Mac (and iPhone). They are saved in a cloud folder you already use, and your cloud service copies them to your other devices. Pick the same cloud on each computer; on an iPhone, pick its "Baizak Charts" folder in Files.'),
       picks);
     const found = await SYNC.suggest().catch(() => []);
     picks.innerHTML = '';
     for (const f of Array.isArray(found) ? found : []) picks.appendChild(h('button', { class: 'btn', title: f.path, onclick: () => syConnect(f.path) }, f.label));
-    picks.appendChild(h('button', { class: 'btn ghost', onclick: async () => { const p = await SYNC.pick(); if (p) syConnect(p); } }, (found && found.length ? 'Another folder…' : 'Choose a folder…')));
+    picks.appendChild(h('button', { class: 'btn ghost', onclick: syPick }, (found && found.length ? 'Another folder…' : 'Choose a folder…')));
     if (!found || !found.length) picks.appendChild(h('p', { class: 'muted small' }, 'No iCloud Drive, OneDrive, Dropbox or Google Drive folder found on this computer: install one of them (the same on both computers), or pick any folder they sync.'));
   } else {
-    const status = syConflict ? 'Both computers changed your setup: choose which one to keep.'
+    const status = syConflict ? 'Both devices changed your setup: choose which one to keep.'
       : syError ? 'Problem: ' + syError
         : syPending ? `${syPending.device} saved newer changes (${bkWhen(syPending.savedAt)}).`
-          : sy.at ? `In sync. Last saved ${bkWhen(sy.at)}${sy.from ? ' by ' + (sy.from === bkDevice() ? 'this computer' : sy.from) : ''}.` : 'Syncing…';
-    sec('Sync between computers',
+          : sy.at ? `In sync. Last saved ${bkWhen(sy.at)}${sy.from ? ' by ' + (sy.from === bkDevice() ? HERE : sy.from) : ''}.` : 'Syncing…';
+    sec(SYNC.pickOnly ? 'Sync with your computers' : 'Sync between computers',
       h('p', { class: 'bs-status' + (syError || syConflict ? ' warn' : '') }, h('span', { class: 'bs-dot' }), status),
-      h('p', { class: 'muted small bs-path' }, `Folder: ${sy.folder}${/[\\/]$/.test(sy.folder) ? '' : sy.folder.includes('\\') ? '\\' : '/'}Baizak Charts`),
+      h('p', { class: 'muted small bs-path' }, `Folder: ${SYNC.folderIsBase ? sy.folder : `${sy.folder}${/[\\/]$/.test(sy.folder) ? '' : sy.folder.includes('\\') ? '\\' : '/'}Baizak Charts`}`),
       h('div', { class: 'bs-picks' },
         syPending ? h('button', { class: 'btn primary', onclick: () => syApply(syPending) }, 'Load the newer setup') : null,
         syConflict ? h('button', { class: 'btn primary', onclick: () => openSyncConflict(syConflict) }, 'Choose…') : null,
         h('button', { class: 'btn', onclick: async () => { await syCheck(); await syPush(); renderSyncDialog(); } }, 'Sync now'),
-        h('button', { class: 'btn ghost', onclick: () => SYNC.open(sy.folder) }, 'Show the folder'),
-        h('button', { class: 'btn ghost danger', onclick: () => { syDisconnect(); toast('Sync is off on this computer. The folder keeps its copy.', 'info', 4000); } }, 'Turn off')));
+        SYNC.open ? h('button', { class: 'btn ghost', onclick: () => SYNC.open(sy.folder) }, 'Show the folder') : null,
+        h('button', { class: 'btn ghost danger', onclick: () => { syDisconnect(); toast(`Sync is off on ${HERE}. The folder keeps its copy.`, 'info', 4000); } }, 'Turn off')));
   }
   // 2. files
   sec('Backup file',

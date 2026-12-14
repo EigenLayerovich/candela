@@ -221,6 +221,8 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 .bs-hist { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; }
 .bs-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 12px; }
 .bs-note { margin: 8px 0 0; }
+html.phone .bs-row { grid-template-columns: 112px minmax(0, 1fr) auto; }
+html.phone .bs-row > :nth-child(3) { display: none; }
 .sync-conflict p { overflow-wrap: anywhere; }
 .sync-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 12px 0; }
 .sync-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 70; display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: var(--shadow); max-width: calc(100vw - 32px); flex-wrap: wrap; }

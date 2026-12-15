@@ -170,5 +170,42 @@
     return { runs, returns: pct(finals), drawdowns: pct(dds), lossChance: (finals.filter((v) => v < 0).length / runs) * 100, finals, dds };
   }
 
-  root.CandelaBacktest = { backtest, DEFAULTS, bySide, periods, monteCarlo, summarize };
+  // ---- how sure can you be? A 95% range for the win rate (Wilson) and for the average trade (normal approx.)
+  function confidence(trades) {
+    const n = trades.length;
+    if (n < 2) return null;
+    const w = trades.filter((t) => t.pnl > 0).length, p = w / n, z = 1.96;
+    const den = 1 + (z * z) / n, mid = (p + (z * z) / (2 * n)) / den, half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
+    const r = trades.map((t) => t.pnlPct), m = r.reduce((a, x) => a + x, 0) / n, sd = Math.sqrt(r.reduce((a, x) => a + (x - m) ** 2, 0) / (n - 1)), e = (z * sd) / Math.sqrt(n);
+    return { n, winRate: [Math.max(0, mid - half) * 100, Math.min(1, mid + half) * 100], avgPct: m, avgPctRange: [m - e, m + e] };
+  }
+
+  // ---- a prop-firm style challenge on the backtest: reach the profit target without breaking the daily or
+  // total loss limit (both measured from the starting balance), trading on at least minDays days.
+  // rules = { target %, daily %, total %, minDays }; offsetOf(t) = time zone offset in ms (days start at local midnight)
+  function propChallenge(bars, result, rules, offsetOf = () => 0) {
+    const cap = result.options.capital, eq = result.equity, R = { target: 10, daily: 5, total: 10, minDays: 4, ...rules };
+    const dayOf = (t) => Math.floor((t + offsetOf(t)) / 86400e3);
+    const tradeDays = new Set();
+    for (const t of [...result.trades, ...(result.openTrade ? [result.openTrade] : [])]) tradeDays.add(dayOf(t.entryT));
+    let day = null, dayStart = cap, worstDay = 0, maxDD = 0, peakEq = cap, passedAt = null;
+    const daysSoFar = new Set();
+    for (let i = 0; i < bars.length; i++) {
+      const e = eq[i];
+      if (!isFinite(e)) continue;
+      const d = dayOf(bars[i].t);
+      if (d !== day) { day = d; dayStart = i > 0 && isFinite(eq[i - 1]) ? eq[i - 1] : cap; }
+      if (tradeDays.has(d)) daysSoFar.add(d);
+      const dayLoss = ((dayStart - e) / cap) * 100, total = ((cap - e) / cap) * 100;
+      worstDay = Math.max(worstDay, dayLoss); maxDD = Math.max(maxDD, total); peakEq = Math.max(peakEq, e);
+      if (dayLoss >= R.daily) return { passed: false, reason: `Daily loss limit broken: down ${dayLoss.toFixed(2)}% of the starting balance in one day`, t: bars[i].t, tradingDays: daysSoFar.size, worstDay, maxDD, rules: R };
+      if (total >= R.total) return { passed: false, reason: `Maximum loss broken: equity ${total.toFixed(2)}% below the starting balance`, t: bars[i].t, tradingDays: daysSoFar.size, worstDay, maxDD, rules: R };
+      if (!passedAt && ((e - cap) / cap) * 100 >= R.target && daysSoFar.size >= R.minDays) passedAt = bars[i].t;
+      if (passedAt) return { passed: true, reason: `Profit target of ${R.target}% reached after ${daysSoFar.size} trading days`, t: passedAt, tradingDays: daysSoFar.size, worstDay, maxDD, rules: R };
+    }
+    const last = eq.filter(isFinite).pop() ?? cap, gain = ((last - cap) / cap) * 100;
+    return { passed: null, reason: gain >= R.target ? `Target reached, but only on ${daysSoFar.size} of the ${R.minDays} trading days needed` : `Not finished: ${gain >= 0 ? '+' : ''}${gain.toFixed(2)}% of the ${R.target}% target, no limit broken`, tradingDays: daysSoFar.size, worstDay, maxDD, rules: R };
+  }
+
+  root.CandelaBacktest = { backtest, DEFAULTS, bySide, periods, monteCarlo, summarize, confidence, propChallenge };
 })(typeof window !== 'undefined' ? window : globalThis);

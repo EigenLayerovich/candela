@@ -286,5 +286,14 @@ if (!PREVIEW) MD.loadBStocks().then(() => {
   renderWatchlist(); updateHeader(); refreshAlerts();
 }).catch(() => { /* offline: bStocks just show as Binance pairs */ });
 
+// a link like …/?symbol=BTCUSDT&tf=15m (from an alert in Telegram) opens that chart
+(function openFromLink() {
+  const q = new URLSearchParams(location.search), sym = (q.get('symbol') || '').trim(), tf = (q.get('tf') || '').trim();
+  if (!sym && !tf) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  if (sym && sym.length <= 60) active.load(sym, tf && MD.ensureTf(tf) && MD.supportsTf(sym, tf) ? tf : active.tf).then(updateHeader).catch(() => {});
+  else if (tf && MD.ensureTf(tf)) changeTf(tf);
+})();
+
 // handy for the devtools console
 window.candela = { markerFeeds, evaluateMarkerAlert, runLocalScreens, state, get slots() { return slots; }, get active() { return active; }, get chart() { return active.chart; }, applyLayout };

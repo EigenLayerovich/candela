@@ -105,7 +105,7 @@
       const v0 = lineAt(l, prevT), v1 = lineAt(l, curT);
       if (v0 == null || v1 == null) continue;
       const up = prev < v0 && cur >= v1, down = prev > v0 && cur <= v1;
-      if (a.dir === 'up' ? up : a.dir === 'down' ? down : up || down) return { up, value: v1 };
+      if (a.dir === 'up' ? up : a.dir === 'down' ? down : up || down) return { up, value: v1, label: l.label };
     }
     return null;
   }
@@ -113,7 +113,7 @@
     a.fires = (a.fires || 0) + 1;
     a.lastFired = now;
     if (a.repeat !== 'every') { a.active = false; a.triggeredAt = now; }
-    return `🔔 ${bare(a.symbol)} crossed ${res.up ? 'above' : 'below'} the ${a.name || 'line'} at ${fmt(res.value)} (now ${fmt(cur)})`;
+    return `🔔 ${bare(a.symbol)} crossed ${res.up ? 'above' : 'below'} the ${a.name || 'line'}${res.label ? ' ' + res.label : ''} at ${fmt(res.value)} (now ${fmt(cur)})`;
   }
   const lineTitle = (a) => `${bare(a.symbol)} crossing${a.dir === 'up' ? ' up through' : a.dir === 'down' ? ' down through' : ''} ${a.name || 'line'}`;
 
@@ -121,6 +121,8 @@
   function rectCrossed(a, prev, cur, now = Date.now()) {
     if (prev == null || !a.box) return null;
     if (a.repeat === 'every' && a.lastFired && now - a.lastFired < 60e3) return null;
+    if (a.on === 'above') return prev <= a.box.top && cur > a.box.top ? { above: true } : null;
+    if (a.on === 'below') return prev >= a.box.bot && cur < a.box.bot ? { below: true } : null;
     const inside = (p) => p >= a.box.bot && p <= a.box.top, was = inside(prev), is = inside(cur);
     if (!was && is && a.on !== 'exit') return { enter: true, from: prev > a.box.top ? 'above' : 'below' };
     if (was && !is && a.on !== 'enter') return { enter: false, from: cur > a.box.top ? 'above' : 'below' };
@@ -131,9 +133,11 @@
     a.lastFired = now;
     if (a.repeat !== 'every') { a.active = false; a.triggeredAt = now; }
     const zone = `${a.name || 'zone'} ${fmt(a.box.bot)}–${fmt(a.box.top)}`;
+    if (res.above) return `🔔 ${bare(a.symbol)} went above the ${zone} (now ${fmt(cur)})`;
+    if (res.below) return `🔔 ${bare(a.symbol)} went below the ${zone} (now ${fmt(cur)})`;
     return res.enter ? `🔔 ${bare(a.symbol)} entered the ${zone} from ${res.from} (now ${fmt(cur)})` : `🔔 ${bare(a.symbol)} left the ${zone}, ${res.from} it (now ${fmt(cur)})`;
   }
-  const rectTitle = (a) => `${bare(a.symbol)} ${a.on === 'enter' ? 'entering' : a.on === 'exit' ? 'leaving' : 'entering or leaving'} the ${a.name || 'zone'} ${fmt(a.box.bot)}–${fmt(a.box.top)}`;
+  const rectTitle = (a) => `${bare(a.symbol)} ${{ enter: 'entering', exit: 'leaving', above: 'going above', below: 'going below' }[a.on] || 'entering or leaving'} the ${a.name || 'zone'} ${fmt(a.box.bot)}–${fmt(a.box.top)}`;
 
   // ---- when an alert may fire: an expiry date, and active hours ({ from: 'HH:MM', to: 'HH:MM', days: 'all' | 'weekdays', tz })
   const fmtCache = {};

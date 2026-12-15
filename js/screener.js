@@ -134,6 +134,21 @@
     return l === 0 ? 100 : 100 - 100 / (1 + g / l);
   }
 
+  // the last full hour's candle (from four 15-minute candles) against the hour before: a classic pattern or null
+  const hour = (q) => ({ o: q[0].o, h: Math.max(...q.map((x) => x.h)), l: Math.min(...q.map((x) => x.l)), c: q[q.length - 1].c });
+  function pattern1h(prevQ, curQ) {
+    if (!prevQ.every((x) => x && x.o > 0) || !curQ.every((x) => x && x.o > 0)) return null;
+    const p = hour(prevQ), c = hour(curQ), body = Math.abs(c.c - c.o), range = c.h - c.l;
+    if (!(range > 0)) return null;
+    const up = c.h - Math.max(c.o, c.c), low = Math.min(c.o, c.c) - c.l, pb = Math.abs(p.c - p.o);
+    if (p.c < p.o && c.c > c.o && c.o <= p.c && c.c >= p.o && body > pb) return 'Bullish engulfing';
+    if (p.c > p.o && c.c < c.o && c.o >= p.c && c.c <= p.o && body > pb) return 'Bearish engulfing';
+    if (body <= range * 0.1) return 'Doji';
+    if (low >= body * 2 && up <= body * 0.6 && body > 0) return 'Hammer';
+    if (up >= body * 2 && low <= body * 0.6 && body > 0) return 'Shooting star';
+    return null;
+  }
+
   // the hourly numbers from a market's details
   function enrich(r, d, venue, samples) {
     const k = d.k || [], n = k.length;
@@ -149,6 +164,7 @@
       const hc = [];
       for (let i = n - 1; i >= 0; i -= 4) hc.unshift(k[i].c);
       r.rsi = rsi(hc);
+      r.pattern = n >= 9 ? pattern1h(k.slice(-9, -5), k.slice(-5, -1)) : null;
       if (!(r.hi24 > 0)) { const day = k.slice(-96); r.hi24 = Math.max(...day.map((x) => x.h)); r.lo24 = Math.min(...day.map((x) => x.l)); }
     }
     let oiSeries = d.oi;
@@ -223,6 +239,11 @@
     ['Near 24h low', (r) => r.fromLow <= 1, 'fromLow', false],
     ['Most volatile (24h)', (r) => r.range24 != null, 'range24', true],
     ['Largest open interest', (r) => r.oi > 0, 'oi', true],
+    ['Bullish engulfing (1h)', (r) => r.pattern === 'Bullish engulfing', 'relvol', true],
+    ['Bearish engulfing (1h)', (r) => r.pattern === 'Bearish engulfing', 'relvol', true],
+    ['Hammer (1h)', (r) => r.pattern === 'Hammer', 'relvol', true],
+    ['Shooting star (1h)', (r) => r.pattern === 'Shooting star', 'relvol', true],
+    ['Doji (1h)', (r) => r.pattern === 'Doji', 'relvol', true],
   ];
 
   // ---- squarified treemap: items [{ w }] into a w×h box -> [{ x, y, w, h, item }]
@@ -252,9 +273,11 @@
   const METRICS = [
     ['chg1h', 'Change 1h', '%'], ['chg4h', 'Change 4h', '%'], ['chg24', 'Change 24h', '%'], ['relvol', 'Relative volume', '×'], ['turnover', 'Volume 24h', '$'],
     ['oi', 'Open interest', '$'], ['oi1h', 'Open interest 1h', '%'], ['oi24h', 'Open interest 24h', '%'], ['fund8', 'Funding (per 8h)', '%f'], ['signal', 'OI signal', 'signal'],
-    ['rsi', 'RSI 1h', ''], ['buy1h', 'Buys 1h (Binance)', '%p'], ['range24', 'Range 24h', '%p'], ['fromHigh', 'From 24h high', '%'], ['fromLow', 'From 24h low', '%'], ['last', 'Price', ''],
+    ['pattern', 'Candle 1h', 'signal'], ['rsi', 'RSI 1h', ''], ['buy1h', 'Buys 1h (Binance)', '%p'], ['range24', 'Range 24h', '%p'], ['fromHigh', 'From 24h high', '%'], ['fromLow', 'From 24h low', '%'], ['last', 'Price', ''],
   ];
   const SIGNALS = ['Longs opening', 'Shorts opening', 'Shorts covering', 'Longs closing'];
+  const PATTERNS = ['Bullish engulfing', 'Bearish engulfing', 'Hammer', 'Shooting star', 'Doji'];
+  const CHOICES = { signal: SIGNALS, pattern: PATTERNS }; // the values a categorical metric can take
   const METRIC = Object.fromEntries(METRICS.map((m) => [m[0], m]));
   const OPS = ['>', '>=', '<', '<=', 'is'];
   // a starting point for each preset
@@ -265,6 +288,7 @@
     'Stacked buying': [['buy1h', '>=', 58], ['relvol', '>=', 1.3]], 'Stacked selling': [['buy1h', '<=', 42], ['relvol', '>=', 1.3]],
     'Overbought (RSI 1h ≥ 70)': [['rsi', '>=', 70]], 'Oversold (RSI 1h ≤ 30)': [['rsi', '<=', 30]], 'Near 24h high': [['fromHigh', '>=', -1]], 'Near 24h low': [['fromLow', '<=', 1]],
     'Most volatile (24h)': [['range24', '>=', 15]],
+    ...Object.fromEntries(PATTERNS.map((x) => [x + ' (1h)', [['pattern', 'is', x]]])),
   };
   const condsOf = (preset) => (PRESET_RULES[preset] || [['relvol', '>=', 2]]).map(([key, op, value]) => ({ key, op, value }));
   function test(c, r) {
@@ -316,7 +340,7 @@
     if (!Array.isArray(b.conds) || !b.conds.length || b.conds.length > 8) bad('Between 1 and 8 conditions');
     const conds = b.conds.map((c) => {
       if (!METRIC[c.key] || !OPS.includes(c.op)) bad('Unknown condition');
-      if (METRIC[c.key][2] === 'signal') { if (c.op !== 'is' || !SIGNALS.includes(c.value)) bad('Unknown OI signal'); return { key: c.key, op: 'is', value: c.value }; }
+      if (METRIC[c.key][2] === 'signal') { if (c.op !== 'is' || !(CHOICES[c.key] || SIGNALS).includes(c.value)) bad(`Unknown ${METRIC[c.key][1]}`); return { key: c.key, op: 'is', value: c.value }; }
       if (c.op === 'is' || !isFinite(+c.value)) bad(`Enter a number for ${METRIC[c.key][1]}`);
       return { key: c.key, op: c.op, value: +c.value };
     });
@@ -336,5 +360,5 @@
   }
   const due = (rule, now = Date.now()) => rule.active && now - (rule.lastRun || 0) >= (rule.every || 15) * 60e3 - 5000;
 
-  root.CandelaScreener = { VENUES, scan, PRESETS, treemap, METRICS, METRIC, SIGNALS, OPS, PRESET_RULES, condsOf, matches, runRule, alertMessage, ruleText, condText, fmtMetric, cleanRule, scanFor, due };
+  root.CandelaScreener = { VENUES, scan, PRESETS, treemap, METRICS, METRIC, SIGNALS, PATTERNS, CHOICES, OPS, PRESET_RULES, condsOf, matches, runRule, alertMessage, ruleText, condText, fmtMetric, cleanRule, scanFor, due };
 })(typeof window !== 'undefined' ? window : globalThis);

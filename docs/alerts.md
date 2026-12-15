@@ -14,7 +14,9 @@ your existing alerts and scripts move to the server automatically.
 - **ntfy** (phone push, free, no account): install the ntfy app on Android or iPhone, pick a topic
   name that is hard to guess (*Make one up* creates one), and subscribe to it in the app.
 - **Telegram**: create a bot with @BotFather, send it a message, and enter the bot token and your
-  chat ID.
+  chat ID. Each alert arrives with a picture of the chart (the last candles and the alert's level) and two
+  buttons: *Open chart* opens the web version on that symbol and timeframe, and *Stop alert* switches the
+  alert off from your phone. Only presses from your own chat count.
 - **Discord**: a channel's webhook URL (Edit channel → Integrations → Webhooks).
 - **Slack**: an incoming-webhook URL for a channel.
 - **Other webhook**: any URL that accepts a JSON POST (`{ title, message, source, time }`).

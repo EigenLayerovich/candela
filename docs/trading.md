@@ -11,6 +11,11 @@ candle at a time (or `Shift+→`), or pick a new start. Indicators, drawings and
 replay, and indicators set to another timeframe only see the past. Alerts don't fire during a replay.
 **Exit replay** returns to live data.
 
+**All charts** (in the replay bar, with more than one chart in the layout) replays every chart on the same
+clock: the chart you started on leads (play, step and speed there, or press Shift+→ on any of them), and the
+others show only the candles that had closed by then, so a 15-minute chart next to a 1-hour one never shows
+the future. Exiting the replay on the leading chart ends it everywhere.
+
 ## Paper trading
 
 Practise trading with virtual money. Click **Trade** (top bar) to open the trading panel under the charts.
@@ -65,7 +70,16 @@ Add a strategy to a chart and the **Strategy Tester** opens below it (or click *
 the equity curve against buy & hold), *Long / short* (every statistic for all, long and short trades side
 by side), *By day* (profit by weekday and day by day, in your time zone), *Monte Carlo* (1,000 made-up
 histories drawn at random from the strategy's trades: the range of returns and drawdowns, and how often it
-lost money), *List of trades* (click one to see it on the chart), and *Properties* (change capital, size,
+lost money), *Prop firm* (see below), *List of trades* (click one to see it on the chart), and *Properties* (change capital, size,
 commission, stop, target and slippage without editing the script). The trades are marked on the
 chart. It tests the candles loaded on the chart: scroll left to load more history. Two examples are in the
 script editor: *Strategy: EMA cross* and *Strategy: RSI long/short*.
+
+**How sure can you be?** The Overview gives a 95% range for the win rate and for the average trade's result
+(*Edge per trade*): when the whole range is above zero the strategy likely has a real edge on these candles;
+when it spans zero, the result could be luck.
+
+**Prop firm** checks the backtest against a funded-account challenge: a profit target, a maximum daily loss,
+a maximum total loss (both from the starting balance, open trades included) and a minimum number of trading
+days. It says *Passed* (and when), *Failed* (which rule broke, and when), or *Not decided*, with the trading
+days, the worst day and the deepest drop below the start. Set the four numbers to your firm's rules.

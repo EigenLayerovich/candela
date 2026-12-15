@@ -1,7 +1,7 @@
 {
   "name": "candela",
   "productName": "Baizak Charts",
-  "version": "1.48.0",
+  "version": "1.49.0",
   "description": "Free charting: live crypto and stocks, indicators, custom scripts and alerts",
   "main": "desktop/main.js",
   "author": "Baizak Charts",
@@ -35,6 +35,7 @@
       "server.js",
       "ibkr.js",
       "mcp.js",
+      "chartpng.js",
       "desktop/main.js",
       "desktop/preload.js",
       "desktop/sync.js",

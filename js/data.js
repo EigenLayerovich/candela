@@ -5,6 +5,7 @@
   'use strict';
 
   const TF = {
+    '1s': 1e3, // seconds: Binance spot has 1-second candles; 5s, 15s, 30s… are built from them
     '1m': 60e3, '3m': 180e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3,
     '1h': 3600e3, '2h': 7200e3, '4h': 14400e3, '6h': 21600e3, '12h': 43200e3,
     '1d': 86400e3, '3d': 259200e3, '1w': 604800e3,
@@ -439,12 +440,12 @@
   const bStockList = () => (bstocks ? Object.keys(bstocks).filter((p) => bstocks[p].trading) : []);
 
   // ---------- timeframes: the standard ones plus any you make (2D, 3H, 2W, 1M…) ----------
-  // Written as a number and a unit: m minutes, h hours, d days, w weeks, M months ("45m", "3h", "2d", "2w", "1M").
+  // Written as a number and a unit: s seconds, m minutes, h hours, d days, w weeks, M months ("10s", "45m", "3h", "2d", "2w", "1M").
   const DAY = 86400e3;
-  const UNIT_MS = { m: 60e3, h: 3600e3, d: DAY, w: 7 * DAY, M: 30 * DAY };
-  const UNIT_MAX = { m: 1440, h: 168, d: 365, w: 52, M: 12 };
+  const UNIT_MS = { s: 1e3, m: 60e3, h: 3600e3, d: DAY, w: 7 * DAY, M: 30 * DAY };
+  const UNIT_MAX = { s: 59, m: 1440, h: 168, d: 365, w: 52, M: 12 };
   function parseTf(tf) {
-    const m = /^(\d{1,4})(m|h|d|w|M)$/.exec(String(tf || ''));
+    const m = /^(\d{1,4})(s|m|h|d|w|M)$/.exec(String(tf || ''));
     if (!m || +m[1] < 1 || +m[1] > UNIT_MAX[m[2]]) return null;
     return { n: +m[1], unit: m[2], ms: +m[1] * UNIT_MS[m[2]] };
   }
@@ -464,12 +465,14 @@
     const u = m[2], ul = u.toLowerCase();
     let unit;
     if (u === '' || u === 'm' || /^min/.test(ul)) unit = 'm';
+    else if (/^s/.test(ul)) unit = 's';
     else if (u === 'M' || /^mo/.test(ul)) unit = 'M';
     else if (/^h/.test(ul)) unit = 'h';
     else if (/^d/.test(ul)) unit = 'd';
     else if (/^w/.test(ul)) unit = 'w';
     else return null;
-    // the simplest name for the same length: 60m → 1h, 24h → 1d, 14d → 2w
+    // the simplest name for the same length: 60s → 1m, 60m → 1h, 24h → 1d, 14d → 2w
+    if (unit === 's' && n % 60 === 0) { n /= 60; unit = 'm'; }
     if (unit === 'm' && n % 60 === 0) { n /= 60; unit = 'h'; }
     if (unit === 'h' && n % 24 === 0) { n /= 24; unit = 'd'; }
     if (unit === 'd' && n % 7 === 0) { n /= 7; unit = 'w'; }
@@ -517,7 +520,7 @@
   // ---------- one entry point for every kind of symbol ----------
   // A source offers some timeframes natively ({ tfs, history, stream }); every other timeframe is built
   // from the largest native one that fits. More exchanges register themselves (see exchanges.js).
-  const BINANCE_TFS = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M'];
+  const BINANCE_TFS = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1d', '3d', '1w', '1M'];
   const sources = [];
   const registerSource = (test, src) => sources.unshift({ test, ...src });
   sources.push(
@@ -603,7 +606,7 @@
   };
   const pending = new Map();
   async function cachedHistory(source, sym, tf, opts = {}) {
-    if (!store.ok || !cacheable(sym)) return source.history(sym, tf, opts);
+    if (!store.ok || !cacheable(sym) || TF[tf] < 60e3) return source.history(sym, tf, opts);
     const k = sym + '|' + tf, limit = opts.limit || 1000, ms = TF[tf] || 60e3;
     if (!opts.endTime && opts.staleOk) {
       // good enough as saved (up to the previous candle): use it now, refresh for next time in the background

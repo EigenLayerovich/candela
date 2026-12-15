@@ -15,7 +15,7 @@ function alertText(a) {
   if (AL.isMarker(a)) return ` ${tfName(a.tf)} · ${a.scriptName}: ${a.markName}`;
   if (AL.isCond(a)) return ` ${tfName(a.tf)} · ${AL.condTitle(a).split(' · ').slice(1).join(' · ')}`;
   if (AL.isLine(a)) return ` crossing${dirWord(a)} ${a.name || 'line'}`;
-  if (AL.isRect(a)) return ` ${a.on === 'enter' ? 'entering' : a.on === 'exit' ? 'leaving' : 'entering or leaving'} ${a.box.bot.toFixed(decimalsFor(a.box.bot))}–${a.box.top.toFixed(decimalsFor(a.box.top))}`;
+  if (AL.isRect(a)) return ` ${{ enter: 'entering', exit: 'leaving', above: 'going above', below: 'going below' }[a.on] || 'entering or leaving'} ${a.box.bot.toFixed(decimalsFor(a.box.bot))}–${a.box.top.toFixed(decimalsFor(a.box.top))}`;
   return ` crossing${dirWord(a)} ${a.price.toFixed(decimalsFor(a.price))}`;
 }
 
@@ -116,7 +116,7 @@ function editAlertDialog(a) {
   const row = (label, ctl) => { form.appendChild(h('label', {}, h('span', {}, label), ctl)); return ctl; };
   let price, dir, op, value, when, repeat, on;
   if (AL.isRect(a)) {
-    on = row('When the price', sel([['enter', 'Enters the zone'], ['exit', 'Leaves the zone'], ['both', 'Enters or leaves the zone']], a.on || 'both'));
+    on = row('When the price', sel([['enter', 'Enters the zone'], ['exit', 'Leaves the zone'], ['both', 'Enters or leaves the zone'], ['above', 'Goes above the zone'], ['below', 'Goes below the zone']], a.on || 'both'));
     repeat = row('Repeat', sel([['once', 'Only once'], ['every', 'Every time (at most once a minute)']], a.repeat || 'once'));
   } else if (!a.kind || AL.isLine(a)) {
     if (!a.kind) { price = row('Price', h('input', { type: 'number', step: 'any', value: a.price })); }
@@ -395,9 +395,17 @@ function openAlertDialog(price, preset) {
 }
 
 // ---- alerts on drawn lines: trend lines, rays, extended lines, parallel channels
-const LINE_ALERT = { trend: ['segment', 'trend line'], infoline: ['segment', 'info line'], trendangle: ['segment', 'trend angle'], ray: ['ray', 'ray'], extended: ['extended', 'extended line'], parallel: ['segment', 'channel'] };
+const LINE_ALERT = { trend: ['segment', 'trend line'], infoline: ['segment', 'info line'], trendangle: ['segment', 'trend angle'], ray: ['ray', 'ray'], extended: ['extended', 'extended line'], parallel: ['segment', 'channel'],
+  // levels: each a horizontal ray from the drawing to the right, named in the message
+  long: ['ray', 'long position'], short: ['ray', 'short position'], fib: ['ray', 'Fibonacci retracement'] };
 function linesOfDrawing(d) {
   const [ext] = LINE_ALERT[d.type], [a, b] = d.pts, pt = (q) => ({ t: q.t, p: q.p });
+  const level = (t, p, label) => ({ pts: [{ t, p }, { t: t + 1000, p }], ext: 'ray', label });
+  if (d.type === 'long' || d.type === 'short') return [level(a.t, b.p, 'target'), level(a.t, d.pts[2].p, 'stop')];
+  if (d.type === 'fib') {
+    const FS = window.CandelaDrawings.FIB_SETS, lv = Array.isArray(d.levels) && d.levels.length ? d.levels : FS.retracement.levels;
+    return lv.map((l) => level(Math.min(a.t, b.t), b.p + (a.p - b.p) * l, `${l} level`));
+  }
   if (d.type !== 'parallel' || !d.pts[2] || a.t === b.t) return [{ pts: [pt(a), pt(b)], ext }];
   const c = d.pts[2], off = c.p - (a.p + ((b.p - a.p) * (c.t - a.t)) / (b.t - a.t)); // the channel's second line
   return [{ pts: [pt(a), pt(b)], ext }, { pts: [{ t: a.t, p: a.p + off }, { t: b.t, p: b.p + off }], ext }];
@@ -409,7 +417,9 @@ function openLineAlertDialog(slot, d) {
   const opts = alertOptions();
   const m = openModal('Alert on this line', h('div', { class: 'form' },
     h('label', {}, h('span', {}, 'When the price'), dir), h('label', {}, h('span', {}, 'Repeat'), repeat),
-    h('p', { class: 'muted' }, `Checked on every price update${d.type === 'ray' || d.type === 'extended' ? ', along the line as it continues to the right' : ' between the two ends of the line'}. Moving the line later moves the alert with it.`), opts.el), {
+    h('p', { class: 'muted' }, d.type === 'long' || d.type === 'short' ? 'Fires when the price reaches the target or the stop (the message says which). Moving them later moves the alert with them.'
+      : d.type === 'fib' ? 'Fires when the price crosses any of the retracement levels (the message says which). Moving the drawing later moves the alert with it.'
+        : `Checked on every price update${d.type === 'ray' || d.type === 'extended' ? ', along the line as it continues to the right' : ' between the two ends of the line'}. Moving the line later moves the alert with it.`), opts.el), {
     footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: () => m.close() }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
       const o = opts.read();
       if (!o) return;
@@ -427,7 +437,8 @@ function openLineAlertDialog(slot, d) {
 // ---- zone alerts on a rectangle: the price entering and/or leaving its price range
 const boxOf = (d) => ({ top: Math.max(d.pts[0].p, d.pts[1].p), bot: Math.min(d.pts[0].p, d.pts[1].p) });
 function openRectAlertDialog(slot, d) {
-  const on = h('select', {}, h('option', { value: 'enter' }, 'Enters the zone'), h('option', { value: 'exit' }, 'Leaves the zone'), h('option', { value: 'both' }, 'Enters or leaves the zone'));
+  const on = h('select', {}, h('option', { value: 'enter' }, 'Enters the zone'), h('option', { value: 'exit' }, 'Leaves the zone'), h('option', { value: 'both' }, 'Enters or leaves the zone'),
+    h('option', { value: 'above' }, 'Goes above the zone (greater than its top)'), h('option', { value: 'below' }, 'Goes below the zone (less than its bottom)'));
   const repeat = h('select', {}, h('option', { value: 'once' }, 'Only once'), h('option', { value: 'every' }, 'Every time (at most once a minute)'));
   const box = boxOf(d), c = slot.chart, opts = alertOptions();
   const m = openModal('Alert on this zone', h('div', { class: 'form' },

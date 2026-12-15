@@ -200,7 +200,7 @@ function changeTf(tf) {
 
 // ------------------------------------------------------------------ header
 const MAIN_TFS = ['1m', '5m', '15m', '1h', '4h', '1d', '1w'];
-const MORE_TFS = ['3m', '30m', '2h', '6h', '8h', '12h', '3d', '1M'];
+const MORE_TFS = ['1s', '5s', '15s', '30s', '3m', '30m', '2h', '6h', '8h', '12h', '3d', '1M']; // (seconds: Binance spot)
 const STD_TFS = [...MAIN_TFS, ...MORE_TFS];
 const tfName = (tf) => MD.tfLabel(tf);
 const byLength = (a, b) => MD.TF[a] - MD.TF[b];

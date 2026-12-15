@@ -450,6 +450,8 @@ function showWlMoreMenu(btn) {
   }
   menu.appendChild(h('div', { class: 'ctx-sep' }));
   item('Add section…', () => addWlSection(null));
+  item('Import a TradingView watchlist (.txt)…', importTvWatchlist);
+  item('Export for TradingView (.txt)', exportTvWatchlist);
   item((state.wl.logos ? '✓ ' : ' ') + 'Show symbol logos', () => { state.wl.logos = !state.wl.logos; save(); renderWatchlist(); });
   if (wlSyms(WL.list).some((x) => state.wl.flags[x])) item('Clear all flags in this list', () => { for (const x of wlSyms(WL.list)) delete state.wl.flags[x]; save(); renderWatchlist(); }, 'danger');
   wlBesideItems(menu, (label, fn, cls) => item(label, fn, cls));
@@ -457,6 +459,79 @@ function showWlMoreMenu(btn) {
   menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + 'px';
   menu.style.top = r.bottom + 4 + 'px';
 }
+// ---- TradingView watchlist files: "Export list…" there gives a .txt like
+//   ###MAJORS,BINANCE:BTCUSDT,BYBIT:ETHUSDT.P,COINBASE:SOLUSD,CRYPTOCAP:BTC.D,NASDAQ:AAPL
+const TV_EX = { BYBIT: 'BYBIT', OKX: 'OKX', BITGET: 'BITGET', KUCOIN: 'KUCOIN', GATEIO: 'GATE', GATE: 'GATE', MEXC: 'MEXC', HTX: 'HTX', HUOBI: 'HTX',
+  KRAKEN: 'KRAKEN', COINBASE: 'COINBASE', BITFINEX: 'BITFINEX', BITSTAMP: 'BITSTAMP', HYPERLIQUID: 'HYPERLIQUID' };
+const TV_FUT = { BINANCE: 'BINANCEF', BYBIT: 'BYBITF', OKX: 'OKXF', BITGET: 'BITGETF', GATEIO: 'GATEF', MEXC: 'MEXCF', HYPERLIQUID: 'HYPERLIQUID' };
+const TV_QUOTES = ['FDUSD', 'USDT', 'USDC', 'BUSD', 'DAI', 'USD', 'EUR', 'GBP', 'TRY', 'JPY', 'BTC', 'ETH', 'BNB'];
+function splitPair(p) {
+  const q = TV_QUOTES.find((x) => p.endsWith(x) && p.length > x.length);
+  return q ? [p.slice(0, -q.length), q] : null;
+}
+function tvToSymbol(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return null;
+  if (s.startsWith('###')) return '###' + s.slice(3).trim().slice(0, 40);
+  const [ex, rest] = s.includes(':') ? s.split(':') : ['', s];
+  if (!rest) return null;
+  if (ex === 'CRYPTOCAP') return 'CAP:' + rest;
+  const perp = /\.P$|PERP$/.test(rest), pair = rest.replace(/\.P$|PERP$/, '');
+  if (ex === 'BINANCE' && !perp) return pair;
+  const exId = perp ? TV_FUT[ex] : TV_EX[ex];
+  if (exId) {
+    let sp = splitPair(pair);
+    if (!sp) return null;
+    if (exId === 'KRAKEN' && sp[0] === 'XBT') sp = ['BTC', sp[1]];
+    if (exId === 'HYPERLIQUID' && sp[1] === 'USD') sp = [sp[0], 'USDC'];
+    return `${exId}:${sp[0]}/${sp[1]}`;
+  }
+  // forex and metals (FX:EURUSD, OANDA:XAUUSD) and stocks (NASDAQ:AAPL, NYSE:KO, AMEX:SPY)
+  if (/^(FX|FX_IDC|OANDA|FOREXCOM|SAXO|PEPPERSTONE|ICMARKETS|FXCM)$/.test(ex) && /^[A-Z]{6}$/.test(pair)) return `TD:${pair.slice(0, 3)}/${pair.slice(3)}`;
+  if (/^(NASDAQ|NYSE|AMEX|NYSEARCA|BATS|CBOE|OTC|ARCA)$/.test(ex) && /^[A-Z.]{1,6}$/.test(pair)) return MD.bStockFor(pair) || 'TD:' + pair;
+  if (!ex && /^[A-Z0-9]{5,}$/.test(pair)) return pair; // a Binance pair without a prefix
+  return null;
+}
+function symbolToTv(sym) {
+  if (isSection(sym)) return sym;
+  if (/^CAP:/.test(sym)) return 'CRYPTOCAP:' + sym.slice(4);
+  if (MD.isStock(sym)) { const t = MD.parseStock(sym).symbol; return t.includes('/') ? 'FX:' + t.replace('/', '') : t; }
+  const m = /^([A-Z]+):([A-Z0-9.]+)\/([A-Z0-9.]+)$/.exec(sym);
+  if (m) {
+    if (m[1] === 'HYPERLIQUID') return `HYPERLIQUID:${m[2]}${m[3] === 'USDC' ? 'USD' : m[3]}.P`;
+    const fut = Object.entries(TV_FUT).find(([, v]) => v === m[1]), spot = Object.entries(TV_EX).find(([, v]) => v === m[1]);
+    if (fut) return `${fut[0]}:${m[2]}${m[3]}.P`;
+    if (spot) return `${spot[0]}:${m[2]}${m[3]}`;
+  }
+  return MD.isBStock && MD.isBStock(sym) ? MD.bStockTicker(sym) : 'BINANCE:' + sym;
+}
+function importTvWatchlist() {
+  const inp = h('input', { type: 'file', accept: '.txt,text/plain' });
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const items = (await f.text()).split(/[,\n\r]+/).map((x) => x.trim()).filter(Boolean);
+    const list = [], skipped = [];
+    for (const it of items) { const sym = tvToSymbol(it); if (sym && !list.includes(sym)) list.push(sym); else if (!sym) skipped.push(it); }
+    if (!list.some((x) => !isSection(x))) { toast('No symbols Baizak Charts knows were found in that file.', 'warn', 5000); return; }
+    let name = f.name.replace(/\.txt$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 40) || 'TradingView';
+    while (state.watchlists.some((w) => w.name === name)) name += ' (2)';
+    state.watchlists.push({ name, list });
+    switchWatchlist(state.watchlists.length - 1);
+    save(); renderWatchlist(); startTickers();
+    const n = list.filter((x) => !isSection(x)).length;
+    toast(`Imported "${name}": ${n} symbol${n === 1 ? '' : 's'}${skipped.length ? `. Not found here: ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? '…' : ''}` : ''}`, skipped.length ? 'warn' : 'info', skipped.length ? 9000 : 4000);
+  });
+  inp.click();
+}
+function exportTvWatchlist() {
+  const w = state.watchlists[WL.idx];
+  const txt = WL.list.map(symbolToTv).join(',');
+  const a = h('a', { download: (w ? w.name : 'watchlist').replace(/[^\w .-]+/g, '') + '.txt', href: 'data:text/plain;charset=utf-8,' + encodeURIComponent(txt) });
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Saved. In TradingView: watchlist menu → Import list…', 'info', 4000);
+}
+
 // ---- arranging the watchlist: drag a row (on touch screens, by its grip), or right-click → Move to top / bottom
 let wlDrag = null, wlDragEnd = 0;
 function wlDragStart(e, row, sym) {
@@ -696,7 +771,7 @@ const SCR_COLS = [
   ['coin', 'Pair', null], ['last', 'Last', 'price'], ['chg1h', '1h', 'pct'], ['chg4h', '4h', 'pct'], ['chg24', '24h', 'pct'], ['turnover', 'Volume 24h', 'usd'],
   ['relvol', 'Rel. vol', 'x', 'The last hour\'s volume compared with the average hour of the day before'], ['oi', 'Open interest', 'usd'], ['oi1h', 'OI 1h', 'pct'], ['oi24h', 'OI 24h', 'pct'],
   ['fund8', 'Funding', 'fund', '% per 8 hours (Hyperliquid pays every hour: shown × 8)'], ['signal', 'OI signal', null, 'Price and open interest over the hour: both up, longs opening; price down and OI up, shorts opening; price up and OI down, shorts covering; both down, longs closing'],
-  ['rsi', 'RSI 1h', 'num'], ['buy1h', 'Buys 1h', 'pctplain', 'Share of the last hour\'s volume bought by takers (Binance)'], ['range24', 'Range 24h', 'pctplain'],
+  ['pattern', 'Candle 1h', null, 'The last full hour\'s candle against the hour before: engulfing, hammer, shooting star or doji'], ['rsi', 'RSI 1h', 'num'], ['buy1h', 'Buys 1h', 'pctplain', 'Share of the last hour\'s volume bought by takers (Binance)'], ['range24', 'Range 24h', 'pctplain'],
 ];
 function marketScreener(box) {
   const venueSel = h('select', {}, Object.entries(SCR.VENUES).map(([k, v]) => h('option', { value: k }, v.name)));
@@ -728,7 +803,7 @@ function marketScreener(box) {
     const sk = sort ? sort.key : key, sd = sort ? sort.desc : desc;
     rows.sort((a, b) => {
       const x = a[sk], y = b[sk];
-      if (sk === 'coin' || sk === 'signal') return (sd ? -1 : 1) * String(x || '').localeCompare(String(y || ''));
+      if (sk === 'coin' || sk === 'signal' || sk === 'pattern') return (sd ? -1 : 1) * String(x || '').localeCompare(String(y || ''));
       const nx = x == null || !isFinite(x), ny = y == null || !isFinite(y);
       if (nx || ny) return nx - ny;
       return sd ? y - x : x - y;
@@ -743,6 +818,7 @@ function marketScreener(box) {
           const v = r[k];
           if (k === 'coin') return h('td', {}, h('b', {}, r.coin));
           if (k === 'signal') return h('td', { class: sigCls[v] || 'muted' }, v || '–');
+          if (k === 'pattern') return h('td', { class: /Bullish|Hammer/.test(v || '') ? 'up' : /Bearish|Shooting/.test(v || '') ? 'down' : 'muted' }, v || '–');
           if (k === 'relvol' && v >= 2) return h('td', { class: 'scr-hot' }, fmt(f, v));
           if (k === 'rsi' && v != null) return h('td', { class: v >= 70 ? 'down' : v <= 30 ? 'up' : '' }, fmt(f, v));
           return h('td', { class: cls(f, v) }, fmt(f, v));
@@ -752,10 +828,26 @@ function marketScreener(box) {
   const load = () => { state.scrVenue = venueSel.value; state.scrTop = +topSel.value; save(); screenData(venueSel.value, () => { if (table.isConnected) render(); }); render(); };
   venueSel.addEventListener('change', load);
   topSel.addEventListener('change', () => { delete scr[venueSel.value]; load(); });
-  presetSel.addEventListener('change', () => { state.scrPreset = +presetSel.value; save(); sort = null; render(); });
+  presetSel.addEventListener('change', () => { state.scrPreset = +presetSel.value; save(); sort = null; render(); renderPins(); });
   find.addEventListener('input', render);
+  // pinned screens: one click away, as chips above the table
+  const pins = h('div', { class: 'scr-pins' });
+  const pinBtn = h('button', { class: 'btn small-btn', onclick: () => {
+    const name = SCR.PRESETS[+presetSel.value][0], P = (state.scrPins = state.scrPins || []);
+    if (P.includes(name)) P.splice(P.indexOf(name), 1); else P.push(name);
+    save(); renderPins();
+  } });
+  const renderPins = () => {
+    const P = (state.scrPins || []).filter((n) => SCR.PRESETS.some((p) => p[0] === n)), cur = SCR.PRESETS[+presetSel.value][0];
+    pinBtn.textContent = P.includes(cur) ? '★ Pinned' : '☆ Pin';
+    pinBtn.title = P.includes(cur) ? 'Unpin this screen' : 'Pin this screen above the table';
+    pins.replaceChildren(...P.map((n) => h('button', { class: 'scr-pin' + (n === cur ? ' on' : ''), onclick: () => { presetSel.value = String(SCR.PRESETS.findIndex((p) => p[0] === n)); presetSel.dispatchEvent(new Event('change')); } }, n)));
+    pins.hidden = !P.length;
+  };
+  renderPins();
   const alertBtn = h('button', { class: 'btn small-btn', title: 'Be told when a coin enters this screen', onclick: () => openScreenAlerts({ venue: venueSel.value, top: +topSel.value, preset: SCR.PRESETS[+presetSel.value][0] }) }, '🔔 Alert on this screen');
-  box.append(h('div', { class: 'mk-bar' }, venueSel, presetSel, topSel, find, h('button', { class: 'btn small-btn', title: 'Refresh now', onclick: () => { delete scr[venueSel.value]; load(); } }, '↻'), alertBtn, info),
+  box.append(h('div', { class: 'mk-bar' }, venueSel, presetSel, pinBtn, topSel, find, h('button', { class: 'btn small-btn', title: 'Refresh now', onclick: () => { delete scr[venueSel.value]; load(); } }, '↻'), alertBtn, info),
+    pins,
     h('div', { class: 'tt-table-wrap mk-scroll' }, table),
     h('p', { class: 'muted small' }, 'Click a column to sort, a row to open its chart. Hourly numbers (1h, 4h, relative volume, open interest change, RSI) are for the busiest markets; Hyperliquid\'s open interest change comes from Baizak Charts\' own samples, so it appears after the screener has run for an hour.'));
   load();
@@ -885,16 +977,16 @@ function editScreen(old, prefill = {}) {
     const key = h('select', {}, SCR.METRICS.map(([k, l]) => h('option', { value: k, selected: k === c.key }, l)));
     const op = h('select', {}), val = h('select', {}), num = h('input', { type: 'number', step: 'any', value: c.op === 'is' ? '' : c.value });
     const sync = () => {
-      const sig = key.value === 'signal';
+      const sig = !!SCR.CHOICES[key.value];
       op.replaceChildren(...(sig ? [h('option', { value: 'is' }, 'is')] : ['>', '>=', '<', '<='].map((o) => h('option', { value: o, selected: o === c.op }, o.replace('>=', '≥').replace('<=', '≤')))));
-      val.replaceChildren(...SCR.SIGNALS.map((x) => h('option', { value: x, selected: x === c.value }, x)));
+      val.replaceChildren(...(SCR.CHOICES[key.value] || SCR.SIGNALS).map((x) => h('option', { value: x, selected: x === c.value }, x)));
       val.hidden = !sig; num.hidden = sig;
     };
     key.addEventListener('change', () => { c.key = key.value; sync(); update(); });
     for (const el of [op, val, num]) el.addEventListener('input', update);
     sync();
     const row = h('div', { class: 'scr-cond' }, key, op, num, val, h('button', { class: 'icon-btn', title: 'Remove', onclick: () => { row.remove(); update(); } }, '✕'));
-    row.read = () => ({ key: key.value, op: key.value === 'signal' ? 'is' : op.value, value: key.value === 'signal' ? val.value : num.value });
+    row.read = () => ({ key: key.value, op: SCR.CHOICES[key.value] ? 'is' : op.value, value: SCR.CHOICES[key.value] ? val.value : num.value });
     return row;
   };
   const setConds = (cs) => { condBox.replaceChildren(...cs.map(condRow)); update(); };

@@ -62,9 +62,9 @@ the top 20 levels instead.
     interest and its 1h and 24h change, funding (per 8 hours), RSI 1h, the share of taker buying (Binance)
     and the 24h range. The **OI signal** reads price and open interest over the hour together: both up,
     longs opening; price down and OI up, shorts opening; price up and OI down, shorts covering; both down,
-    longs closing. 21 presets (top gainers and losers, volume spikes, OI surges and drops, negative or high
+    longs closing. The **Candle 1h** column names the last full hour's candle pattern against the hour before (bullish or bearish engulfing, hammer, shooting star, doji). 26 presets (top gainers and losers, volume spikes, OI surges and drops, negative or high
     funding, the four OI signals, stacked buying or selling, overbought and oversold, near the 24h high or
-    low, most volatile, largest open interest), a filter, and any column to sort by. Hourly numbers are
+    low, most volatile, largest open interest, and the five candle patterns), a filter, and any column to sort by. *☆ Pin* keeps the screens you use as buttons above the table. Hourly numbers are
     for the busiest 50, 100 or 200 markets. Hyperliquid publishes no open-interest history, so Baizak Charts
     keeps its own samples while the screener is open: its OI change appears after an hour.
   - **Screener alerts**: *🔔 Alert on this screen* (or *Alerts* panel → *Screener alerts*) tells you when a

@@ -10,7 +10,8 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   Twelve Data with forex too (free key); see above.
   Scroll or zoom left and older history loads automatically.
 - **Timeframes**: 1m 3m 5m 15m 30m 1H 2H 4H 6H 8H 12H 1D 3D 1W 1M, plus **your own** (2D, 3H, 2W, 45m,
-  3M…): see *Custom timeframes* below. Works on every exchange.
+  3M…): see *Custom timeframes* below. Works on every exchange. **Seconds** (1s, 5s, 15s, 30s in the ⋯ menu,
+  or your own like 10s) on Binance spot pairs, live.
 - **Indicators on another timeframe**: any built-in indicator can be calculated on a fixed timeframe
   (e.g. a 200-day SMA that stays the same on 4H, weekly or monthly charts); see below.
 - **Multi-chart layouts**: 1 to 16 charts side by side, stacked, or in grids (2×2, 3×2, 4×2, 3×3, 4×3, 4×4, one large + two,
@@ -71,13 +72,16 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
     Indicators set to another timeframe are calculated on the alert's timeframe.
   - *Drawn lines*: select a trend line, ray, extended line or parallel channel and click **Alert** in its
     toolbar: fires when the price crosses the line (or only up / only down). Moving the line moves the alert.
+  - *Positions and Fibonacci*: select a long or short position and click **Alert**: fires when the price
+    reaches its target or its stop (the message says which). On a Fibonacci retracement it fires when the
+    price crosses any of its levels, and names the level.
   - *Script markers*: fire when a custom script's `mark` appears, either when the bar closes (no false
     alarms) or as soon as it appears, every time or only once. Create one from the bell on the script's
     legend row or the Alert dialog. Each alert watches its own symbol and timeframe with the settings
     it was created with, even if the chart shows something else, and only new markers fire (not ones
     already on the chart).
   - *Zones*: select a rectangle and click **Alert**: fires when the price enters and/or leaves its price
-    range. Moving or resizing the rectangle moves the alert.
+    range, or goes above its top or below its bottom. Moving or resizing the rectangle moves the alert.
   - *Options* for every alert (*Expiry, active hours* in the dialog, or right-click → *Edit alert*): an
     **expiry** (in 1 hour … 1 month, or a date), **active hours** (e.g. 09:00–17:00, Monday to Friday, in
     your time zone; outside them the alert doesn't fire) and, with the server, which channels to notify.
@@ -146,6 +150,10 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   it). A small note icon appears in its row: hover it to read the note, click it to edit or delete it.
 - **A wider or narrower side panel**: drag its left edge (double-click it for the default width). Columns
   that don't fit are left out until there's room.
+- **TradingView watchlists**: ⋯ → *Import a TradingView watchlist (.txt)…* reads the file TradingView's
+  *Export list…* saves, sections included, as a new list (BINANCE:BTCUSDT, BYBIT:ETHUSDT.P, COINBASE:BTCUSD,
+  CRYPTOCAP:BTC.D, NASDAQ:AAPL, FX:EURUSD…; the toast lists any symbol it couldn't place). *Export for
+  TradingView (.txt)* saves the list the other way round, for TradingView's *Import list…*.
 - **Arrange the watchlist**: drag a symbol up or down (on a phone or tablet, by the ⋮⋮ grip at its left
   edge), or right-click it → *Move to top* / *Move to bottom*. Dragging while the list is sorted keeps the
   order you see and turns sorting off.

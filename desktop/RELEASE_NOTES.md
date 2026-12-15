@@ -1,4 +1,14 @@
-## New in 1.48.0
+## New in 1.49.0
+
+- **Seconds charts**: 1s, 5s, 15s and 30s (or your own, like 10s) on Binance pairs, live.
+- **Telegram alerts with a chart**: each alert comes with a picture of the chart and its level, plus two buttons. *Open chart* opens that chart, and *Stop alert* switches the alert off from your phone.
+- **TradingView watchlists**: import a list exported from TradingView (sections included), or export yours for TradingView. It's in the watchlist's ⋯ menu.
+- **More drawing alerts**: alerts on long and short positions (target or stop reached), on every level of a Fibonacci retracement, and on a rectangle going above its top or below its bottom.
+- **Replay all charts together**: *All charts* in the replay bar plays every chart in the layout on one clock, without showing any chart's future.
+- **Strategy Tester**: a *Prop firm* tab checks a backtest against a funded-account challenge (profit target, daily and total loss limits, trading days). The Overview now shows 95% ranges for the win rate and the edge per trade.
+- **Screener**: a *Candle 1h* column with presets for engulfing, hammer, shooting star and doji candles, and *Pin* to keep your favorite screens one click away.
+
+## In 1.48.0
 
 - **Pine Script runs here**: paste a TradingView Pine Script (v4, v5 or v6) into the script editor and it works as-is. That covers inputs, plots, fills, shapes, labels, lines, boxes, tables, your own functions and types, arrays, higher-timeframe request.security, and alerts on alertcondition and plotshape. Strategies run in the Strategy Tester. The editor says if a line uses something that isn't supported yet.
 - **Connect an AI assistant**: Help → *Connect an AI assistant…* lets Claude Desktop, Claude Code or another MCP app work with Baizak Charts. It can read prices, run indicators and Pine scripts, backtest, use the screener, change your watchlists, charts and drawings, look at your charts, and create alerts. It can't trade.

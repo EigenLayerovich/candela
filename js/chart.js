@@ -1108,7 +1108,7 @@
       const B = this.bars, iv = this.interval, out = [];
       if (b < a) return out;
       const units = [
-        [60e3, 'm'], [300e3, 'm'], [900e3, 'm'], [1800e3, 'm'], [3600e3, 'h'], [7200e3, 'h'], [14400e3, 'h'], [21600e3, 'h'], [43200e3, 'h'],
+        [5e3, 's'], [10e3, 's'], [15e3, 's'], [30e3, 's'], [60e3, 'm'], [300e3, 'm'], [900e3, 'm'], [1800e3, 'm'], [3600e3, 'h'], [7200e3, 'h'], [14400e3, 'h'], [21600e3, 'h'], [43200e3, 'h'],
         [86400e3, 'd'], [172800e3, 'd'], [604800e3, 'w'], [2629800e3, 'M1'], [7889400e3, 'M3'], [31557600e3, 'Y1'], [157788000e3, 'Y5'],
       ];
       let unit = units[units.length - 1];
@@ -1144,14 +1144,15 @@
         if (d.getUTCDate() === 1 || (u === 'w' && d.getUTCDate() <= 7)) return d.getUTCMonth() === 0 && d.getUTCDate() <= 7 && u === 'w' ? String(d.getUTCFullYear()) : MONTHS[d.getUTCMonth()];
         return String(d.getUTCDate());
       }
-      if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0) return d.getUTCDate() === 1 ? MONTHS[d.getUTCMonth()] : String(d.getUTCDate());
+      if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) return d.getUTCDate() === 1 ? MONTHS[d.getUTCMonth()] : String(d.getUTCDate());
+      if (u === 's' && d.getUTCSeconds()) return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());
       return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
     }
 
     fmtTimeFull(t) {
       const d = zd(t);
       const date = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(2)}`;
-      return this.interval >= 86400e3 ? date : `${date}  ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+      return this.interval >= 86400e3 ? date : `${date}  ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}${this.interval < 60e3 ? ':' + pad2(d.getUTCSeconds()) : ''}`;
     }
 
     // ------------------------------------------------------------------ rendering

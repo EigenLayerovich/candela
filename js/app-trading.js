@@ -504,7 +504,7 @@ function renderTester() {
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', up);
   });
-  const tabs = h('div', { class: 'tt-tabs', role: 'tablist' }, [['overview', 'Overview'], ['perf', 'Long / short'], ['periods', 'By day'], ['mc', 'Monte Carlo'], ['trades', 'List of trades'], ['props', 'Properties']].map(([k, label]) =>
+  const tabs = h('div', { class: 'tt-tabs', role: 'tablist' }, [['overview', 'Overview'], ['perf', 'Long / short'], ['periods', 'By day'], ['mc', 'Monte Carlo'], ['prop', 'Prop firm'], ['trades', 'List of trades'], ['props', 'Properties']].map(([k, label]) =>
     h('button', { class: 'tt-tab' + (state.tester.tab === k ? ' on' : ''), role: 'tab', onclick: () => { state.tester.tab = k; save(); renderTester(); } }, label)));
   const pick = strats.length > 1 ? h('select', { class: 'tt-pick', onchange: (e) => { tester.scriptId = e.target.value; runTester(); } },
     strats.map((i) => h('option', { value: i.def.scriptId, selected: i.def.scriptId === tester.scriptId }, i.def.name))) : null;
@@ -525,16 +525,18 @@ function renderTester() {
   if (tester.error) { body.append(h('div', { class: 'tt-empty err' }, tester.error)); return; }
   if (!r) return;
   const st = r.stats, cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+  const conf = BT.confidence(r.trades);
   if (state.tester.tab === 'overview') {
     const cell = (label, value, sub, k = '') => h('div', { class: 'tt-stat' }, h('span', { class: 'muted' }, label), h('b', { class: k }, value), sub ? h('small', { class: k }, sub) : null);
     body.append(h('div', { class: 'tt-overview' },
       h('div', { class: 'tt-stats' },
         cell('Net profit', fmtMoney(st.netProfit), pctTxt(st.netProfitPct), cls(st.netProfit)),
         cell('Closed trades', String(st.trades), `${st.wins} won · ${st.losses} lost`),
-        cell('Percent profitable', st.trades ? st.winRate.toFixed(1) + '%' : '–'),
+        cell('Percent profitable', st.trades ? st.winRate.toFixed(1) + '%' : '–', conf ? `95% range ${conf.winRate[0].toFixed(0)}–${conf.winRate[1].toFixed(0)}%` : ''),
         cell('Profit factor', st.trades ? (isFinite(st.profitFactor) ? st.profitFactor.toFixed(2) : '∞') : '–'),
         cell('Max drawdown', fmtMoney(-st.maxDrawdown), pctTxt(-st.maxDrawdownPct), st.maxDrawdown ? 'down' : ''),
         cell('Avg trade', fmtMoney(st.avgTrade), `${st.avgBars.toFixed(1)} candles on average`, cls(st.avgTrade)),
+        conf ? cell('Edge per trade', pctTxt(conf.avgPct), `95% range ${pctTxt(conf.avgPctRange[0])} to ${pctTxt(conf.avgPctRange[1])}${conf.avgPctRange[0] > 0 ? ': likely a real edge' : conf.avgPctRange[1] < 0 ? ': likely losing' : ': could be luck'}`, cls(conf.avgPct)) : null,
         cell('Buy & hold', pctTxt(st.buyHoldPct), 'over the same candles', cls(st.buyHoldPct)),
         cell('Commission paid', fmtMoney(st.commission)),
         cell('Open position', r.openTrade ? `${r.openTrade.dir > 0 ? 'Long' : 'Short'} ${fmtMoney(r.openTrade.pnl)}` : 'None', r.openTrade ? pctTxt(r.openTrade.pnlPct) : '', r.openTrade ? cls(r.openTrade.pnl) : '')),
@@ -589,6 +591,26 @@ function renderTester() {
           h('tbody', {}, row('Total return', mc.returns), row('Max drawdown', { p5: mc.drawdowns.p95, p25: mc.drawdowns.p75, p50: mc.drawdowns.p50, p75: mc.drawdowns.p25, p95: mc.drawdowns.p5 }, true))),
         h('p', {}, h('b', {}, `${mc.lossChance.toFixed(1)}%`), ` of the histories ended with a loss · the backtest's own drawdown was ${st.maxDrawdownPct.toFixed(1)}%`)),
       h('div', { class: 'tt-col mc-chart' }, h('div', { class: 'menu-label' }, 'End result of each run'), hist, h('div', { class: 'mc-axis muted' }, h('span', {}, pc(lo)), h('span', {}, pc(hi))))));
+  } else if (state.tester.tab === 'prop') {
+    // a prop-firm style challenge: profit target, daily and total loss limits, minimum trading days
+    const P = (state.tester.prop = { target: 10, daily: 5, total: 10, minDays: 4, ...(state.tester.prop || {}) });
+    const num = (k, label, step = 0.5, min = 0) => {
+      const inp = h('input', { type: 'number', value: P[k], step, min });
+      inp.addEventListener('change', () => { const v = +inp.value; if (isFinite(v) && v >= min) { P[k] = v; save(); renderTester(); } });
+      return h('label', {}, h('span', {}, label), inp);
+    };
+    const res = BT.propChallenge(slot.chart.raw, r, P, CC.tzOffset);
+    const verdict = res.passed === true ? 'Passed' : res.passed === false ? 'Failed' : 'Not decided';
+    body.append(h('div', { class: 'tt-prop' },
+      h('div', { class: 'tt-col form' }, num('target', 'Profit target %'), num('daily', 'Max daily loss %'), num('total', 'Max total loss %'), num('minDays', 'Min trading days', 1, 0),
+        h('p', { class: 'muted' }, 'Losses are measured from the starting balance, including open trades, like most prop firms. A day starts at midnight in your time zone.')),
+      h('div', { class: 'tt-col' },
+        h('div', { class: 'prop-verdict ' + (res.passed === true ? 'up' : res.passed === false ? 'down' : '') }, verdict),
+        h('p', {}, res.reason + (res.t ? ` (${c.fmtTimeFull(res.t)})` : '') + '.'),
+        h('table', { class: 'tt-table tt-perf' }, h('tbody', {},
+          h('tr', {}, h('td', { class: 'muted' }, 'Trading days'), h('td', {}, String(res.tradingDays))),
+          h('tr', {}, h('td', { class: 'muted' }, 'Worst day'), h('td', { class: res.worstDay > 0 ? 'down' : '' }, '−' + res.worstDay.toFixed(2) + '%')),
+          h('tr', {}, h('td', { class: 'muted' }, 'Deepest below the start'), h('td', { class: res.maxDD > 0 ? 'down' : '' }, '−' + Math.max(0, res.maxDD).toFixed(2) + '%')))))));
   } else if (state.tester.tab === 'trades') {
     const all = [...r.trades, ...(r.openTrade ? [r.openTrade] : [])];
     let cum = 0;

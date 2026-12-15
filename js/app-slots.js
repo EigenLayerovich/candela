@@ -174,14 +174,48 @@ class Slot {
     this.replayTfSources();
     this.alignCompares();
     this.setStatus('replay');
+    R.leader = true;
+    if (state.replaySync) this.leadReplays();
     this.renderReplayBar();
     testerRefreshSoon(this, 0);
     paperRefresh();
     updateHeader();
   }
+  // ---- replaying all charts on one clock (state.replaySync): the chart the replay started on leads, and
+  // the others show only the candles that had closed by the end of its current candle (no peeking ahead)
+  replayClock() { const R = this.replay, b = R.full[R.idx]; return b.t + this.chart.rawInterval; }
+  leadReplays() { const T = this.replayClock(); for (const s of slots) if (s !== this && s.chart.raw.length && !s.symbol.startsWith('CSV:') && (!s.replay || s.replay.follower)) s.followReplay(T, this); }
+  followReplay(T, lead) {
+    const c = this.chart, iv = c.rawInterval;
+    if (!this.replay) {
+      if (this.stop) this.stop();
+      this.stop = null;
+      c.live = false;
+      this.replay = { full: c.raw.slice(), idx: -1, timer: null, playing: false, follower: true };
+    }
+    const R = this.replay;
+    R.lead = lead;
+    let idx = R.full.length - 1;
+    while (idx > 0 && R.full[idx].t + iv > T) idx--;
+    if (idx === R.idx) return;
+    if (R.idx < 0 || idx < R.idx) { c.setData(R.full.slice(0, idx + 1), iv); c.rightOffset = 12; c._clampView(); }
+    else for (let k = R.idx + 1; k <= idx; k++) c.updateBar(R.full[k]);
+    R.idx = idx;
+    this.replayTfSources();
+    this.alignCompares();
+    this.setStatus('replay');
+    this.renderReplayBar();
+  }
+  setReplaySync(on) {
+    state.replaySync = on; save();
+    if (on) this.leadReplays();
+    else for (const s of slots) if (s.replay && s.replay.follower) s.exitReplay();
+    this.renderReplayBar();
+  }
   replayStep() {
     const R = this.replay;
     if (!R) return;
+    if (R.follower) { if (R.lead && R.lead.replay) R.lead.replayStep(); return; } // the leading chart moves the clock
     if (R.idx >= R.full.length - 1) { this.pauseReplay(); toast('The replay reached the latest candle. Exit the replay to go back to live data.', 'info', 5000); return; }
     R.idx++;
     this.chart.updateBar(R.full[R.idx]);
@@ -190,10 +224,12 @@ class Slot {
     this.alignCompares();
     this.renderReplayBar();
     testerRefreshSoon(this);
+    if (R.leader && state.replaySync) { const T = this.replayClock(); for (const s of slots) if (s !== this && s.replay && s.replay.follower) s.followReplay(T, this); }
   }
   playReplay() {
     const R = this.replay;
     if (!R) return;
+    if (R.follower) { if (R.lead && R.lead.replay) R.lead.playReplay(); return; }
     if (R.playing) { this.pauseReplay(); return; }
     R.playing = true;
     const go = () => {
@@ -218,6 +254,7 @@ class Slot {
     clearTimeout(R.timer);
     if (R.paper) replayResults(this, R.paper, R.full[R.idx].c);
     this.replay = null;
+    if (R.leader) for (const s of slots) if (s !== this && s.replay && s.replay.follower) s.exitReplay(reload);
     paperRefresh();
     if (this.replayBar) { this.replayBar.remove(); this.replayBar = null; }
     if (reload) this.load(this.symbol, this.tf);
@@ -241,6 +278,20 @@ class Slot {
   renderReplayBar() {
     const R = this.replay;
     if (!R) return;
+    if (R.follower) {
+      // a chart following another one's replay: only a label and a way out
+      if (!this.replayBar || !this.replayBar.classList.contains('follow')) {
+        if (this.replayBar) this.replayBar.remove();
+        const x = h('button', { class: 'rp-btn rp-exit', title: 'Stop following the replay on this chart', onclick: () => this.exitReplay() });
+        x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        this.replayBar = h('div', { class: 'replay-bar follow', role: 'toolbar', 'aria-label': 'Bar Replay' }, h('span', { class: 'rp-tag' }, 'REPLAY'), h('span', { class: 'rp-time' }), x);
+        this.el.appendChild(this.replayBar);
+      }
+      const b = R.full[Math.max(0, R.idx)];
+      this.replayBar.querySelector('.rp-time').textContent = `following chart ${slots.indexOf(R.lead) + 1} · ${b ? this.chart.fmtTimeFull(b.t) : ''}`;
+      return;
+    }
+    if (this.replayBar && this.replayBar.classList.contains('follow')) { this.replayBar.remove(); this.replayBar = null; }
     if (!this.replayBar) {
       const btn = (cls, title, svgPath, fn) => { const b = h('button', { class: 'rp-btn ' + cls, title, onclick: fn }); b.innerHTML = `<svg viewBox="0 0 24 24">${svgPath}</svg>`; return b; };
       const speed = h('select', { class: 'rp-speed', title: 'Speed (candles per second)' }, [0.5, 1, 2, 5, 10, 30].map((v) => h('option', { value: v }, v + '×')));
@@ -252,6 +303,7 @@ class Slot {
         btn('rp-play', 'Play / pause', '', () => this.playReplay()),
         btn('rp-step', 'Next candle (Shift+→)', '<path d="M5 5l9 7-9 7zM17 4v16"/>', () => { this.pauseReplay(); this.replayStep(); }),
         speed,
+        h('button', { class: 'rp-btn rp-sync', title: 'Replay all charts in the layout on this chart\'s clock', onclick: () => this.setReplaySync(!state.replaySync) }, 'All charts'),
         h('span', { class: 'rp-time' }),
         btn('rp-exit', 'Exit the replay and go back to live data', '<path d="M6 6l12 12M18 6L6 18"/>', () => this.exitReplay()));
       this.el.appendChild(this.replayBar);
@@ -259,6 +311,9 @@ class Slot {
     const bar = R.full[R.idx];
     this.replayBar.querySelector('.rp-play').innerHTML = `<svg viewBox="0 0 24 24">${R.playing ? '<path d="M7 5v14M17 5v14"/>' : '<path d="M7 4l12 8-12 8z"/>'}</svg>`;
     this.replayBar.querySelector('.rp-time').textContent = `${this.chart.fmtTimeFull(bar.t)} · ${R.full.length - 1 - R.idx} candles left`;
+    const sync = this.replayBar.querySelector('.rp-sync');
+    sync.hidden = slots.length < 2;
+    sync.classList.toggle('on', !!state.replaySync);
   }
 
   // ---- perpetual futures: funding rate, mark price and open interest under the title, every 15 s
@@ -701,7 +756,7 @@ class Slot {
     const kids = [color, width, dash, lock];
     if (FIB_TOOLS[d.type]) kids.push(h('button', { class: 'db-btn', title: 'Fibonacci levels', onclick: () => openFibLevels(this, d) }, 'Levels'));
     kids.push(h('button', { class: 'db-btn' + (d.vis && d.vis.length ? ' active' : ''), title: 'Show this drawing only on some timeframes', onclick: () => openVisibility(this, d) }, 'Visibility'));
-    if (LINE_ALERT[d.type]) kids.push(h('button', { class: 'db-btn', title: 'Alert when the price crosses this line', onclick: () => openLineAlertDialog(this, d) }, 'Alert'));
+    if (LINE_ALERT[d.type]) kids.push(h('button', { class: 'db-btn', title: d.type === 'long' || d.type === 'short' ? 'Alert when the price reaches the target or the stop' : d.type === 'fib' ? 'Alert when the price crosses a Fibonacci level' : 'Alert when the price crosses this line', onclick: () => openLineAlertDialog(this, d) }, 'Alert'));
     if (d.type === 'rect') kids.push(h('button', { class: 'db-btn', title: 'Alert when the price enters or leaves this zone', onclick: () => openRectAlertDialog(this, d) }, 'Alert'));
     if (['hline', 'hray', 'crossline'].includes(d.type)) kids.push(h('button', { class: 'db-btn', title: 'Create a price alert at this line', onclick: () => addAlert(this.symbol, d.pts[0].p) }, 'Alert'));
     if (d.type === 'arrowup' || d.type === 'arrowdown') kids.push(h('button', { class: 'db-btn', onclick: async () => { const t = await askText('Label', d.text || '', 'Optional text'); if (t !== null && t !== undefined) { d.text = t; changed(); } } }, d.text ? 'Edit text' : 'Add text'));

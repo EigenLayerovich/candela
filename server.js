@@ -86,7 +86,8 @@ function compileScript(sc) {
 }
 
 // ---------------------------------------------------------------------- notifications
-async function notifyAll(settings, message, { title = 'Baizak Charts alert', fetchImpl = fetch, channels = null } = {}) {
+// photo: a PNG (Buffer) for Telegram; buttons: Telegram inline keyboard rows [[{ text, url | callback_data }]]
+async function notifyAll(settings, message, { title = 'Baizak Charts alert', fetchImpl = fetch, channels = null, photo = null, buttons = null } = {}) {
   const jobs = [];
   const opts = (o) => ({ ...o, signal: AbortSignal.timeout(10000) });
   const want = (c) => !Array.isArray(channels) || channels.includes(c);
@@ -99,8 +100,20 @@ async function notifyAll(settings, message, { title = 'Baizak Charts alert', fet
       opts({ method: 'POST', body: message, headers: { Title: title, Tags: 'bell' } }))]);
   }
   if (telegram.token && telegram.chatId && want('telegram')) {
-    jobs.push(['telegram', fetchImpl(`https://api.telegram.org/bot${telegram.token}/sendMessage`,
-      opts({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: telegram.chatId, text: message }) }))]);
+    const markup = buttons && buttons.length ? { inline_keyboard: buttons } : undefined;
+    if (photo) {
+      // the chart at the moment the alert fired, with the message as its caption
+      const fd = new FormData();
+      fd.append('chat_id', telegram.chatId);
+      fd.append('caption', message.slice(0, 1024));
+      if (markup) fd.append('reply_markup', JSON.stringify(markup));
+      fd.append('photo', new Blob([photo], { type: 'image/png' }), 'chart.png');
+      jobs.push(['telegram', fetchImpl(`https://api.telegram.org/bot${telegram.token}/sendPhoto`, opts({ method: 'POST', body: fd }))
+        .then((r) => (r.ok ? r : fetchImpl(`https://api.telegram.org/bot${telegram.token}/sendMessage`, opts({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: telegram.chatId, text: message, reply_markup: markup }) }))))]);
+    } else {
+      jobs.push(['telegram', fetchImpl(`https://api.telegram.org/bot${telegram.token}/sendMessage`,
+        opts({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: telegram.chatId, text: message, reply_markup: markup }) }))]);
+    }
   }
   if (webhook.url && want('webhook')) {
     const host = new URL(webhook.url).hostname;
@@ -139,10 +152,63 @@ function fire(a, message) {
   events.emit('fired', ev);
   broadcastState();
   if (!a.active) syncFeeds();
-  notifyAll(db.settings, message, { channels: a.channels }).then((results) => {
+  telegramExtras(a).then((extra) => notifyAll(db.settings, message, { channels: a.channels, ...extra })).then((results) => {
     for (const r of results) if (!r.ok) log(`  ${r.channel} failed: ${r.error}`);
     if (!results.length) log('  (no notification channels set up: open the app → Alerts → server settings)');
   });
+}
+
+// ---------------------------------------------------------------------- Telegram: chart picture and buttons
+// Each Telegram alert comes with a picture of the chart and two buttons: "Open chart" (the web version, on
+// that symbol) and "Stop alert". The server listens for button presses from your own chat only.
+const chartPng = require(path.join(ROOT, 'chartpng.js'));
+const WEB_APP = process.env.BAIZAK_WEB || 'https://eigenlayerovich.github.io/candela/';
+const TF_SHOWN = (tf) => (MD.tfLabel ? MD.tfLabel(tf) : tf);
+async function telegramExtras(a) {
+  const tg = db.settings.telegram;
+  if (!tg.token || !tg.chatId || (Array.isArray(a.channels) && !a.channels.includes('telegram'))) return {};
+  const screen = String(a.id).startsWith('screen:');
+  const tf = a.tf || '15m', sym = a.symbol;
+  const buttons = [];
+  if (sym) buttons.push({ text: '📈 Open chart', url: `${WEB_APP}?symbol=${encodeURIComponent(sym)}&tf=${encodeURIComponent(tf)}` });
+  if (a.active && (a.repeat === 'every' || AL.isBar(a) || screen || a.kind === 'rect' || a.kind === 'line')) buttons.push({ text: '⏹ Stop alert', callback_data: 'stop:' + String(a.id).slice(0, 56) });
+  let photo = null;
+  if (sym) {
+    try {
+      const f = feeds.get(feedKey(a));
+      const bars = f && f.ready && f.bars && f.bars.length ? f.bars : await Promise.race([MD.history(sym, tf, { limit: 90 }), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 6000))]);
+      const level = a.price != null ? a.price : a.box ? a.box.top : null;
+      photo = chartPng.render({ bars, title: `${MD.displayName ? MD.displayName(sym) : sym} · ${TF_SHOWN(tf)}`, level, levelLabel: a.price != null ? 'ALERT ' + (a.dir === 'up' ? 'CROSSING UP' : a.dir === 'down' ? 'CROSSING DOWN' : 'LEVEL') : a.box ? 'ZONE TOP' : '' });
+    } catch (e) { photo = null; }
+  }
+  return { photo, buttons: buttons.length ? [buttons] : null };
+}
+let tgOffset = 0, tgBusy = false, tgPausedUntil = 0;
+async function pollTelegram() {
+  const tg = db.settings.telegram;
+  if (tgBusy || !tg.token || !tg.chatId || Date.now() < tgPausedUntil) return;
+  tgBusy = true;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${tg.token}/getUpdates?timeout=20&offset=${tgOffset}&allowed_updates=${encodeURIComponent('["callback_query"]')}`, { signal: AbortSignal.timeout(30000) });
+    if (r.status === 409 || r.status === 401 || r.status === 404) { tgPausedUntil = Date.now() + 10 * 60e3; return; } // the bot is used elsewhere (webhook) or the token is wrong
+    const j = await r.json();
+    for (const u of j.result || []) {
+      tgOffset = u.update_id + 1;
+      const q = u.callback_query;
+      if (!q || !q.message || String(q.message.chat.id) !== String(tg.chatId)) continue; // only your own chat
+      const m = /^stop:(.+)$/.exec(q.data || '');
+      let answer = '';
+      if (m) {
+        const id = m[1];
+        if (id.startsWith('screen:')) { const sr = (db.screens || []).find((x) => 'screen:' + x.id === id); if (sr) { sr.active = false; answer = 'Screener alert stopped'; } }
+        else { const al = db.alerts.find((x) => x.id === id); if (al) { al.active = false; answer = 'Alert stopped'; } }
+        if (answer) { saveSoon(); syncFeeds(); broadcastState(); log('Telegram:', answer); } else answer = 'That alert is gone already';
+        const keep = (q.message.reply_markup && q.message.reply_markup.inline_keyboard || []).map((row) => row.filter((b) => b.url)).filter((row) => row.length);
+        fetch(`https://api.telegram.org/bot${tg.token}/editMessageReplyMarkup`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: tg.chatId, message_id: q.message.message_id, reply_markup: { inline_keyboard: [...keep, [{ text: '✓ ' + answer, callback_data: 'done' }]] } }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+      }
+      fetch(`https://api.telegram.org/bot${tg.token}/answerCallbackQuery`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ callback_query_id: q.id, text: answer || '' }), signal: AbortSignal.timeout(10000) }).catch(() => {});
+    }
+  } catch (e) { tgPausedUntil = Date.now() + 30e3; } finally { tgBusy = false; }
 }
 
 // ---------------------------------------------------------------------- screener alerts
@@ -470,15 +536,15 @@ async function makeAlert(b) {
     const bx = b.box;
     if (!bx || !(num(bx.top) > 0) || !(num(bx.bot) > 0) || bx.top < bx.bot) throw new BadRequest('A zone alert needs a top and a bottom price');
     return {
-      ...base, kind: 'rect', box: { top: bx.top, bot: bx.bot }, on: ['enter', 'exit'].includes(b.on) ? b.on : 'both', repeat: b.repeat === 'every' ? 'every' : 'once',
+      ...base, kind: 'rect', box: { top: bx.top, bot: bx.bot }, on: ['enter', 'exit', 'above', 'below'].includes(b.on) ? b.on : 'both', repeat: b.repeat === 'every' ? 'every' : 'once',
       name: str(b.name, 60) ? b.name : 'zone', ...(str(b.drawingId, 40) ? { drawingId: b.drawingId } : {}), ...(num(b.refPrice) ? { refPrice: b.refPrice } : {}),
     };
   }
   if (b.kind === 'line') {
-    if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 2) throw new BadRequest('A line alert needs one or two lines');
+    if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 16) throw new BadRequest('A line alert needs one to 16 lines');
     const lines = b.lines.map((l) => {
       if (!l || !Array.isArray(l.pts) || l.pts.length !== 2 || !l.pts.every((q) => q && num(q.t) !== undefined && num(q.p) !== undefined)) throw new BadRequest('Invalid line');
-      return { pts: l.pts.map((q) => ({ t: q.t, p: q.p })), ext: ['segment', 'ray', 'extended'].includes(l.ext) ? l.ext : 'segment' };
+      return { pts: l.pts.map((q) => ({ t: q.t, p: q.p })), ext: ['segment', 'ray', 'extended'].includes(l.ext) ? l.ext : 'segment', ...(str(l.label, 40) ? { label: l.label } : {}) };
     });
     return {
       ...base, kind: 'line', lines, dir: ['up', 'down'].includes(b.dir) ? b.dir : undefined, repeat: b.repeat === 'every' ? 'every' : 'once',
@@ -784,7 +850,9 @@ async function handleApi(req, res, url) {
     return send(res, 200, publicSettings());
   }
   if (p === '/api/test-notify' && m === 'POST') {
-    const results = await notifyAll(db.settings, '🔔 Test from Baizak Charts: notifications are working.');
+    // (Telegram gets a sample chart picture and button, like real alerts)
+    const extra = await telegramExtras({ id: 'test', symbol: 'BTCUSDT', tf: '1h', active: false }).catch(() => ({}));
+    const results = await notifyAll(db.settings, '🔔 Test from Baizak Charts: notifications are working.', extra);
     return send(res, 200, { results });
   }
   return send(res, 404, { error: 'Not found' });
@@ -887,7 +955,7 @@ function start(opts = {}) {
       MD.loadBStocks().catch(() => {}); // only for nicer names in notifications (NVDAB instead of NVDABUSDT)
       db.scripts.forEach(compileScript);
       syncFeeds();
-      timers.push(setInterval(runScreens, 60000),
+      timers.push(setInterval(runScreens, 60000), setInterval(pollTelegram, 2000),
         setInterval(pollPrices, 5000), setInterval(pollExchangePrices, 6000), setInterval(pollStockPrices, 30000), setInterval(sweepExpired, 30000),
         setInterval(() => { for (const res of clients) res.write(': keep-alive\n\n'); }, 25000));
       const port = server.address().port;

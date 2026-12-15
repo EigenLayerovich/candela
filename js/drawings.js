@@ -947,6 +947,179 @@
     },
   });
 
+  // ---------------------------------------------------------------- annotations: notes, labels, tables, images…
+  // `ask` says what the app asks for when one is placed (and on double-click): text, optional text, lines
+  // (a table), a link or an image.
+  const box = (g, x1, y1, x2, y2) => { if (g.hit) g.prims.push({ k: 'box', x1, y1, x2, y2 }); return g.hit; };
+  const rrect = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+  const linesOf = (d, dflt) => String(d.text || dflt || '').split('\n').filter((l, i, a) => l || a.length === 1);
+  // a text box with an optional pointer to (px, py)
+  function bubble(g, lines, bx, by, o = {}) {
+    const ctx = g.ctx, size = o.size || 12, lh = size + 5, f = `${o.bold ? '600 ' : ''}${size}px ${g.api.font}`;
+    ctx.font = f;
+    const w = Math.max(28, ...lines.map((l) => ctx.measureText(l).width)) + 16, hgt = lines.length * lh + 10;
+    const x0 = o.align === 'left' ? bx : o.align === 'right' ? bx - w : bx - w / 2, y0 = o.base === 'top' ? by : o.base === 'middle' ? by - hgt / 2 : by - hgt;
+    if (box(g, x0, y0, x0 + w, y0 + hgt)) { if (o.tail) g.prims.push({ k: 'seg', a: o.tail, b: { x: x0 + w / 2, y: y0 + hgt / 2 } }); return { x0, y0, w, hgt }; }
+    const bg = o.bg || alpha(g.color, 0.92);
+    if (o.tail) {
+      // a wedge from the box's middle to the point
+      const cx = Math.min(Math.max(o.tail.x, x0 + 10), x0 + w - 10), cy = o.tail.y < y0 ? y0 : y0 + hgt, s2 = Math.min(10, w / 4);
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.moveTo(cx - s2, cy); ctx.lineTo(o.tail.x, o.tail.y); ctx.lineTo(cx + s2, cy); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = bg; rrect(ctx, x0, y0, w, hgt, o.radius ?? 5); ctx.fill();
+    if (o.border) { ctx.strokeStyle = o.border; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke(); }
+    ctx.font = f; ctx.fillStyle = o.color || '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, x0 + 8, y0 + 5 + lh * i + lh / 2 + 0.5));
+    return { x0, y0, w, hgt };
+  }
+  tool('note', {
+    name: 'Note', n: 1, ask: 'text',
+    draw(g, P, d) {
+      const p = P[0];
+      g.line(p, { x: p.x, y: p.y - 16 }, { width: 1.5, dash: false });
+      g.circle(p, 3.5, { fill: g.color, stroke: false });
+      bubble(g, linesOf(d, 'Note'), p.x, p.y - 16, { base: 'bottom', size: 12 });
+    },
+  });
+  tool('pricenote', {
+    name: 'Price note', ask: 'optional',
+    draw(g, P, d) {
+      const [a, b] = P;
+      g.line(a, b, { width: 1, dash: false });
+      g.circle(a, 3.5, { fill: g.color, stroke: false });
+      bubble(g, [g.api.fmt(d.pts[0].p), ...(d.text ? linesOf(d) : [])], b.x, b.y, { base: b.y > a.y ? 'top' : 'bottom', size: 12, bold: true });
+    },
+  });
+  tool('pin', {
+    name: 'Pin', n: 1, ask: 'optional',
+    draw(g, P, d) {
+      const p = P[0], ctx = g.ctx, r = 8;
+      if (box(g, p.x - r, p.y - 26, p.x + r, p.y)) { if (d.text) bubble(g, linesOf(d), p.x, p.y - 30, { base: 'bottom' }); return; }
+      ctx.fillStyle = g.color; ctx.beginPath();
+      ctx.arc(p.x, p.y - 17, r, Math.PI * 0.8, Math.PI * 2.2); ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y - 17, 3, 0, TAU); ctx.fill();
+      if (d.text) bubble(g, linesOf(d), p.x, p.y - 30, { base: 'bottom', size: 11 });
+    },
+  });
+  tool('table', {
+    name: 'Table', n: 1, ask: 'lines',
+    draw(g, P, d) {
+      const ctx = g.ctx, p = P[0], size = 12, rh = size + 10;
+      const rows = linesOf(d, 'Level | Price\nEntry | \nTarget | ').map((l) => l.split(/\t|\|/).map((c) => c.trim()));
+      const ncol = Math.max(...rows.map((r) => r.length));
+      ctx.font = `600 ${size}px ${g.api.font}`;
+      const cw = Array.from({ length: ncol }, (_, c) => Math.max(30, ...rows.map((r) => ctx.measureText(r[c] || '').width)) + 16);
+      const W = cw.reduce((a, b) => a + b, 0), H = rows.length * rh;
+      if (box(g, p.x, p.y, p.x + W, p.y + H)) return;
+      ctx.fillStyle = alpha(g.api.theme.bg, 0.9); ctx.fillRect(p.x, p.y, W, H);
+      ctx.fillStyle = alpha(g.color, 0.85); ctx.fillRect(p.x, p.y, W, rh);
+      ctx.strokeStyle = alpha(g.color, 0.6); ctx.lineWidth = 1; ctx.setLineDash([]);
+      ctx.strokeRect(p.x + 0.5, p.y + 0.5, W, H);
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      rows.forEach((r, i) => {
+        let x = p.x;
+        if (i) { ctx.beginPath(); ctx.moveTo(p.x, p.y + i * rh + 0.5); ctx.lineTo(p.x + W, p.y + i * rh + 0.5); ctx.stroke(); }
+        r.forEach((c, j) => {
+          ctx.font = `${i ? '' : '600 '}${size}px ${g.api.font}`;
+          ctx.fillStyle = i ? g.api.theme.textStrong : '#fff';
+          ctx.fillText(c, x + 8, p.y + i * rh + rh / 2 + 0.5);
+          x += cw[j];
+        });
+      });
+    },
+  });
+  tool('callout', {
+    name: 'Callout', ask: 'text',
+    draw(g, P, d) { bubble(g, linesOf(d, 'Callout'), P[1].x, P[1].y, { base: 'middle', tail: P[0], size: 12 }); g.circle(P[0], 3, { fill: g.color, stroke: false }); },
+  });
+  tool('comment', {
+    name: 'Comment', n: 1, ask: 'text',
+    draw(g, P, d) {
+      const p = P[0];
+      bubble(g, linesOf(d, 'Comment'), p.x + 4, p.y - 14, { align: 'left', base: 'bottom', tail: p, radius: 12, bg: alpha(g.api.theme.bg, 0.95), border: g.color, color: g.api.theme.textStrong, size: 12 });
+    },
+  });
+  tool('pricelabel', {
+    name: 'Price label', n: 1, axis: true,
+    draw(g, P, d) {
+      const p = P[0], ctx = g.ctx, txt = g.api.fmt(d.pts[0].p);
+      ctx.font = `600 12px ${g.api.font}`;
+      const w = ctx.measureText(txt).width + 14, h = 20, x0 = p.x + 10, y0 = p.y - h / 2;
+      if (box(g, p.x, y0, x0 + w, y0 + h)) return;
+      ctx.fillStyle = g.color; ctx.beginPath();
+      ctx.moveTo(p.x, p.y); ctx.lineTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h); ctx.lineTo(x0, y0 + h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x0 + 6, p.y + 0.5);
+    },
+  });
+  tool('signpost', {
+    name: 'Signpost', n: 1, ask: 'optional',
+    draw(g, P, d) {
+      const p = P[0], top = p.y - 58;
+      g.line(p, { x: p.x, y: top }, { width: 2, dash: false });
+      g.circle(p, 3, { fill: g.color, stroke: false });
+      bubble(g, linesOf(d, '!'), p.x, top, { base: 'bottom', radius: 10, size: 12, bold: true });
+    },
+  });
+  tool('flagmark', {
+    name: 'Flag mark', n: 1,
+    draw(g, P) {
+      const p = P[0], ctx = g.ctx;
+      if (box(g, p.x - 2, p.y - 28, p.x + 18, p.y)) return;
+      ctx.strokeStyle = g.color; ctx.lineWidth = 2; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 28); ctx.stroke();
+      ctx.fillStyle = g.color; ctx.beginPath(); ctx.moveTo(p.x, p.y - 28); ctx.lineTo(p.x + 17, p.y - 23); ctx.lineTo(p.x, p.y - 17); ctx.closePath(); ctx.fill();
+    },
+  });
+  const images = new Map();
+  tool('image', {
+    name: 'Image', n: 1, ask: 'image', noHandles: true,
+    draw(g, P, d) {
+      const p = P[0], w = d.iw || 200, hgt = d.ih || 120;
+      if (box(g, p.x, p.y, p.x + w, p.y + hgt)) return;
+      let im = images.get(d.img);
+      if (!im && d.img) { im = new Image(); im.onload = () => g.api.redraw && g.api.redraw(); im.src = d.img; images.set(d.img, im); }
+      if (im && im.complete && im.naturalWidth) g.ctx.drawImage(im, p.x, p.y, w, hgt);
+      else { g.ctx.strokeStyle = g.color; g.ctx.setLineDash([4, 3]); g.ctx.strokeRect(p.x, p.y, w, hgt); g.ctx.setLineDash([]); }
+    },
+  });
+  tool('post', {
+    name: 'Post or link', n: 1, ask: 'url',
+    draw(g, P, d) {
+      const p = P[0], ctx = g.ctx, w = 250, hgt = 50;
+      if (box(g, p.x, p.y, p.x + w, p.y + hgt)) return;
+      let host = '';
+      try { host = new URL(d.url).hostname.replace(/^www\./, ''); } catch (e) { host = 'link'; }
+      ctx.fillStyle = alpha(g.api.theme.bg, 0.95); rrect(ctx, p.x, p.y, w, hgt, 8); ctx.fill();
+      ctx.strokeStyle = g.color; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.stroke();
+      ctx.fillStyle = g.color; rrect(ctx, p.x + 8, p.y + 9, 32, 32, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `700 15px ${g.api.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(/(^|\.)(x|twitter)\.com$/.test(host) ? '𝕏' : host.slice(0, 1).toUpperCase(), p.x + 24, p.y + 25.5);
+      ctx.textAlign = 'left'; ctx.fillStyle = g.api.theme.textStrong; ctx.font = `600 12px ${g.api.font}`;
+      const fit = (str, max) => { let s = str; while (s.length > 3 && ctx.measureText(s).width > max) s = s.slice(0, -2); return s === str ? s : s + '…'; };
+      ctx.fillText(fit(d.text || host, w - 58), p.x + 48, p.y + 18);
+      ctx.fillStyle = g.api.theme.text; ctx.font = `11px ${g.api.font}`;
+      ctx.fillText(fit(String(d.url || '').replace(/^https?:\/\//, ''), w - 58), p.x + 48, p.y + 34);
+    },
+  });
+  // emojis, stickers and icons (js/glyphs.js); the picker sets DRAW.pending before the click that places one
+  tool('glyph', {
+    name: 'Emoji, sticker or icon', n: 1, noHandles: true,
+    init(d) { const pd = TOOLS.glyph.pending || { kind: 'emoji', value: '🚀' }; d.kind = pd.kind; d.value = pd.value; d.size = pd.kind === 'sticker' ? 30 : 36; },
+    draw(g, P, d) {
+      const Gl = window.CandelaGlyphs, p = P[0], size = d.size || 36;
+      if (!Gl) return;
+      if (g.hit) {
+        let half = size * 0.6, halfW = half;
+        if (d.kind === 'sticker') { const st = Gl.STICKER[d.value] || {}; g.ctx.font = `800 ${Math.round(size * 0.42)}px ${g.api.font}`; halfW = (g.ctx.measureText(st.text || '').width + size * 1.1) / 2 + 4; half = size / 2 + 6; }
+        g.prims.push({ k: 'box', x1: p.x - halfW, y1: p.y - half, x2: p.x + halfW, y2: p.y + half });
+        return;
+      }
+      g.ctx.save();
+      Gl.draw(g.ctx, d.kind, d.value, p.x, p.y, size, g.color, g.api.font);
+      g.ctx.restore();
+    },
+  });
+
   // ---------------------------------------------------------------- toolbar groups (menus)
   const GROUPS = [
     { id: 'lines', title: 'Lines, channels & pitchforks', sections: [
@@ -973,6 +1146,10 @@
       ['Brushes', ['brush', 'highlighter']],
       ['Arrows', ['arrowmarker', 'arrow', 'arrowup', 'arrowdown']],
       ['Shapes', ['rect', 'rotrect', 'path', 'circle', 'ellipse', 'polyline', 'triangle', 'arc', 'curve', 'doublecurve']],
+    ] },
+    { id: 'annotate', title: 'Annotation tools', sections: [
+      ['Text & notes', ['text', 'note', 'pricenote', 'pin', 'table', 'callout', 'comment', 'pricelabel', 'signpost', 'flagmark']],
+      ['Content', ['image', 'post']],
     ] },
   ];
 
@@ -1056,6 +1233,18 @@
     curve: `<path d="M3 19C6 4 14 4 21 12"/>${dot(3, 19)}${dot(21, 12)}`,
     doublecurve: `<path d="M3 17c3-12 7-12 9-5s6 7 9-5"/>${dot(3, 17)}${dot(21, 7)}`,
     text: `<path d="M5 6V4h14v2M12 4v16M9 20h6"/>`,
+    note: `<path d="M5 4h14v10H5zM8 8h8M8 11h5M12 14v4"/><circle cx="12" cy="20" r="1.6"/>`,
+    pricenote: `<path d="M4 20L12 12"/><circle cx="4" cy="20" r="1.7"/><path d="M10 4h11v8H10zM13 8h5"/>`,
+    pin: `<path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>`,
+    table: `<path d="M3 5h18v14H3zM3 10h18M3 15h18M10 5v14"/>`,
+    callout: `<path d="M8 4h13v9h-9l-6 6 2-6H8z"/>`,
+    comment: `<path d="M4 5h16v10H10l-5 4v-4H4z"/>`,
+    pricelabel: `<path d="M3 12l5-6h13v12H8z"/><circle cx="8" cy="12" r="1.4"/>`,
+    signpost: `<path d="M12 21V10"/><rect x="5" y="3" width="14" height="7" rx="3.5"/>`,
+    flagmark: `<path d="M6 21V4l12 4-12 5"/>`,
+    image: `<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l6-6 4 4 3-3 3 3"/>`,
+    post: `<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>`,
+    glyph: `<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>`,
   };
 
   window.CandelaDrawings = { TOOLS, GROUPS, ICONS, pen, hitTest, alpha, FIB_SETS };

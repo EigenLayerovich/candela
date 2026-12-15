@@ -252,7 +252,7 @@ alert server keeps it).
 
 ## Drawing tools
 
-The left toolbar has five groups. Click a group to use the tool it shows; hover it and click the small
+The left toolbar has six groups. Click a group to use the tool it shows; hover it and click the small
 arrow on its right edge (or right-click it) for the whole menu. A group remembers the tool you picked.
 Star tools (★ in the menus) to collect them under the **heart** button.
 
@@ -286,7 +286,18 @@ Star tools (★ in the menus) to collect them under the **heart** button.
   same.
 - **Brushes**: Brush, Highlighter. **Arrows**: Arrow marker, Arrow, Arrow mark up/down (with optional text).
   **Shapes**: Rectangle, Rotated rectangle, Path, Circle, Ellipse, Polyline, Triangle, Arc, Curve, Double curve.
-- **Text**.
+- **Annotations**: Text, Note (a text box on a stem), Price note (the price of a point and your text),
+  Pin (with optional text), Table (one row per line, columns split by `|` or a tab, so cells pasted from a
+  spreadsheet work; the first row is the header), Callout (a box with a pointer: click what it points at, then
+  where the box goes), Comment (a speech bubble), Price label, Signpost, Flag mark. **Content**: Image (pick a
+  picture; it's kept with the layout, up to 800 px, and the size menu in its toolbar resizes it) and Post or
+  link (a card for a post, article or video; *Open* in its toolbar opens it). Double-click any of them, or
+  click *Edit* in its toolbar, to change the text, table, link or picture.
+- **Emojis, stickers and icons** (the smiley button): *Emojis* in eight groups, *Stickers* (badges like BUY,
+  SELL, HODL, TO THE MOON, TP HIT, SL HIT) and *Icons* (symbols, market, arrows and currency signs; they take
+  the drawing's color). Pick one, then click the chart to place it; *Recently used* keeps your last picks.
+  Select one to change its size. Pictures stay out of share links, which would get too long; a layout file
+  keeps them.
 
 How to draw: most tools take 2 clicks (or press, drag and release); tools with more points take one click
 per point (a pitchfork 3, XABCD 5, head and shoulders 7). *Path*, *Polyline* and *Ghost feed* take as many

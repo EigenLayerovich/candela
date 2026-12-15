@@ -2281,6 +2281,7 @@
         x: (t) => this.xAt(this.timeToIndex(t)), y: (p) => this.yOf(this.main, p), price: (y) => this.vOf(this.main, y),
         idx: (t) => this.timeToIndex(t), xi: (i) => this.xAt(i), ti: (i) => this.indexToTime(i), idxAtX: (x) => this.idxAt(x),
         fmt: (v) => this.fmtPrice(v), fmtT: (t) => this.fmtTimeFull(t), dec: this.decimals, compact: fmtCompact, edge: (a, b) => this._edgePoint(a.x, a.y, b.x, b.y),
+        redraw: () => this.invalidate(),
       };
     }
     _toolPoints(d) { return d.pts.map((pt) => this._pt(pt)); }
@@ -2416,13 +2417,42 @@
       this._finishCreating();
       return true;
     }
-    _commitDrawing(d) {
+    // tools that ask for something when placed (a note's text, a table, a link, an image): this.askFor(kind, d)
+    // fills in d and resolves true, or false when cancelled
+    _ask(d) {
+      const tool = DRAW().TOOLS[d.type], kind = tool && (tool.ask || (tool.askText && 'text'));
+      if (!kind) return Promise.resolve(true);
+      if (this.askFor) return Promise.resolve(this.askFor(kind, d)).then((ok) => !!ok);
+      return Promise.resolve(this.askText(d.text || '')).then((txt) => {
+        if (txt) d.text = txt;
+        return !!txt || kind !== 'text';
+      });
+    }
+    _commitDrawing(d, asked) {
+      const tool = DRAW().TOOLS[d.type];
+      if (tool && (tool.ask || tool.askText) && !asked) {
+        this.tool = 'cursor';
+        this.creating = null;
+        this.onToolDone();
+        this.invalidate();
+        this._ask(d).then((ok) => { if (ok) this._commitDrawing(d, true); else this.invalidate(); });
+        return;
+      }
       this.drawings.push(d);
       this.tool = 'cursor';
       this.select(d);
       this.onToolDone();
       this.onDrawingsChange();
       this.invalidate();
+    }
+
+    // edit what a drawing asked for when it was placed (its text, table, link or image)
+    editDrawing(d) {
+      const t = DRAW().TOOLS[d.type];
+      if (t && t.ask) { const old = JSON.stringify(d); return this._ask(d).then(() => { if (JSON.stringify(d) !== old) { this.onDrawingsChange(); this.invalidate(); } }); }
+      return Promise.resolve(this.askText(d.text)).then((txt) => {
+        if (txt) { d.text = txt; this.onDrawingsChange(); this.invalidate(); }
+      });
     }
 
     // ------------------------------------------------------------------ input
@@ -2490,19 +2520,6 @@
           } else {
             const d = { ...base, pts: [pt] };
             if (tool.init) tool.init(d, this._dapi());
-            if (tool.askText) {
-              this.tool = 'cursor';
-              this.onToolDone();
-              Promise.resolve(this.askText('Note')).then((txt) => {
-                if (!txt) return;
-                d.text = txt;
-                this.drawings.push(d);
-                this.select(d);
-                this.onDrawingsChange();
-                this.invalidate();
-              });
-              return;
-            }
             this._commitDrawing(d);
           }
           this.invalidate();
@@ -2674,11 +2691,8 @@
         else if (this.creating && DRAW().TOOLS[this.creating.type].n === 'multi') this.finishCreating();
         else if (reg.r === 'plot' && reg.p === this.main) {
           const hit = this._hitDrawing(x, y);
-          if (hit && (hit.d.type === 'text' || hit.d.type === 'arrowup' || hit.d.type === 'arrowdown')) {
-            Promise.resolve(this.askText(hit.d.text)).then((txt) => {
-              if (txt) { hit.d.text = txt; this.onDrawingsChange(); this.invalidate(); }
-            });
-          }
+          const t = hit && DRAW().TOOLS[hit.d.type];
+          if (t && (t.ask || t.askText || hit.d.type === 'arrowup' || hit.d.type === 'arrowdown') && !hit.d.locked) this.editDrawing(hit.d);
         }
       });
 

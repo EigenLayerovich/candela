@@ -51,8 +51,9 @@ function buildToolbar() {
     b.addEventListener('pointerleave', () => clearTimeout(hold));
     tb.appendChild(b);
   }
-  const txt = h('button', { class: 'tool', 'data-tool': 'text', title: 'Text', onclick: () => setActiveTool('text') });
-  txt.innerHTML = toolSvg('text');
+  // emojis, stickers and icons: pick one, then click the chart to place it
+  const txt = h('button', { class: 'tool', id: 'glyphBtn', 'data-tool': 'glyph', title: 'Emojis, stickers and icons', onclick: () => openGlyphPicker(txt) });
+  txt.innerHTML = toolSvg('glyph');
   const ruler = h('button', { class: 'tool', 'data-tool': 'ruler', title: 'Measure (or Shift + click on the chart)', onclick: () => setActiveTool(active && active.chart.tool === 'ruler' ? 'cursor' : 'ruler') });
   ruler.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2M16 4l1 1" /></svg>';
   tb.append(ruler);
@@ -142,6 +143,76 @@ function openToolMenu(g, anchor) {
   setTimeout(() => document.addEventListener('mousedown', away, true), 0);
 }
 
+// ---- the emoji, sticker and icon picker
+const GLYPH_TABS = [['emoji', 'Emojis'], ['sticker', 'Stickers'], ['icon', 'Icons']];
+function glyphSvg(ic, size = 22) {
+  if (ic[0] === 't') return `<span class="gp-cur" style="font-size:${Math.round(size * 0.8)}px">${ic[1].replace(/[<>&]/g, '')}</span>`;
+  const f = ic[0] === 'f';
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="fill:${f ? 'currentColor' : 'none'};stroke:${f ? 'none' : 'currentColor'}"><path d="${ic[1]}"/></svg>`;
+}
+function stickerThumb(id) {
+  const G = window.CandelaGlyphs, cv = document.createElement('canvas'), dpr = window.devicePixelRatio || 1, W = 148, H = 40;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  G.draw(ctx, 'sticker', id, W / 2, H / 2, 24, '#fff', getComputedStyle(document.body).fontFamily);
+  return cv;
+}
+function openGlyphPicker(anchor) {
+  const G = window.CandelaGlyphs;
+  const was = document.querySelector('.glyph-picker');
+  closeToolMenu();
+  if (was) { was.remove(); return; }
+  if (!G) return;
+  state.glyphTab = state.glyphTab || 'emoji';
+  const pick = (kind, value) => {
+    DR.TOOLS.glyph.pending = { kind, value };
+    state.recentGlyphs = [{ kind, value }, ...(state.recentGlyphs || []).filter((r) => r.kind !== kind || r.value !== value)].slice(0, 32);
+    save();
+    menu.remove();
+    setActiveTool('glyph');
+    toast('Click the chart to place it', 'info', 1500);
+  };
+  const cell = (kind, value) => {
+    const b = h('button', { class: 'gp-cell gp-' + kind, title: kind === 'sticker' ? G.STICKER[value].text : kind === 'icon' ? value.replace(/^cur\d+$/, 'currency') : value, onclick: () => pick(kind, value) });
+    if (kind === 'emoji') b.textContent = value;
+    else if (kind === 'icon') b.innerHTML = glyphSvg(G.ICON[value]);
+    else b.appendChild(stickerThumb(value));
+    return b;
+  };
+  const menu = h('div', { class: 'tool-menu glyph-picker', role: 'dialog', 'data-for': 'glyph' });
+  const cats = h('div', { class: 'gp-cats' }), body = h('div', { class: 'gp-body' }), tabs = h('div', { class: 'gp-tabs' });
+  function render() {
+    const kind = state.glyphTab;
+    cats.innerHTML = ''; body.innerHTML = '';
+    const sections = [];
+    const recent = (state.recentGlyphs || []).filter((r) => r.kind === kind && (kind === 'emoji' || (kind === 'icon' ? G.ICON[r.value] : G.STICKER[r.value])));
+    if (recent.length) sections.push(['Recently used', '🕘', recent.map((r) => r.value)]);
+    if (kind === 'emoji') for (const [name, list] of G.EMOJIS) sections.push([name, list[0], list]);
+    else if (kind === 'icon') for (const [name, set] of G.ICONS) sections.push([name, Object.keys(set)[0], Object.keys(set)]);
+    else sections.push(['Stickers', null, G.STICKERS.map((st) => st[0])]);
+    for (const [name, rep, list] of sections) {
+      const head = h('div', { class: 'tm-head' }, name), grid = h('div', { class: 'gp-grid' + (kind === 'sticker' ? ' wide' : '') }, list.map((v) => cell(kind, v)));
+      body.append(head, grid);
+      if (sections.length > 1) {
+        const c = h('button', { class: 'gp-cat', title: name, onclick: () => { body.scrollTop = head.offsetTop - body.offsetTop; } });
+        if (kind === 'icon' && name !== 'Recently used') c.innerHTML = glyphSvg(G.ICON[rep], 18); else c.textContent = rep;
+        cats.appendChild(c);
+      }
+    }
+    for (const b of tabs.children) b.classList.toggle('on', b.dataset.kind === kind);
+  }
+  for (const [k, label] of GLYPH_TABS) tabs.appendChild(h('button', { class: 'gp-tab', 'data-kind': k, onclick: () => { state.glyphTab = k; save(); render(); body.scrollTop = 0; } }, label));
+  menu.append(cats, body, tabs);
+  render();
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect(), mh = menu.offsetHeight;
+  menu.style.left = Math.min(r.right + 6, window.innerWidth - menu.offsetWidth - 8) + 'px';
+  menu.style.top = Math.max(8, Math.min(r.top, window.innerHeight - mh - 8)) + 'px';
+  const away = (e) => { if (!menu.isConnected) { document.removeEventListener('mousedown', away, true); return; } if (!menu.contains(e.target) && !anchor.contains(e.target)) { menu.remove(); document.removeEventListener('mousedown', away, true); } };
+  setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+}
+
 async function removeAllDrawings() {
   const c = active.chart;
   if (!c.drawings.length) return;
@@ -181,6 +252,90 @@ function askText(title, value = '', placeholder = '') {
     });
     input.focus();
     input.select();
+  });
+}
+
+// what an annotation tool asks for when it is placed or double-clicked; fills in d, resolves true (false: cancelled)
+// kind: 'text' (needed), 'optional' (may be empty), 'lines' (a table), 'url' (a post or link card), 'image'
+const ASK_TITLES = { note: 'Note', pricenote: 'Price note', pin: 'Pin', table: 'Table', callout: 'Callout', comment: 'Comment', signpost: 'Signpost', text: 'Text note', post: 'Post or link', image: 'Image' };
+function askFor(kind, d) {
+  const title = ASK_TITLES[d.type] || 'Text';
+  if (kind === 'image') return askImage(d);
+  return new Promise((resolve) => {
+    let done = false;
+    const close = (ok) => { if (done) return; done = true; closeModal(); resolve(ok); };
+    let body, read;
+    if (kind === 'lines') {
+      const ta = h('textarea', { class: 'search', rows: 7, spellcheck: 'false', style: 'width:100%;font-family:inherit;resize:vertical', placeholder: 'Level | Price\nEntry | 64,200\nTarget | 68,000' });
+      ta.value = d.text || '';
+      body = h('div', {}, ta, h('p', { class: 'muted small' }, 'One row per line. Split columns with | or a tab — the first row is the header. You can paste cells from a spreadsheet.'));
+      read = () => { const v = ta.value.replace(/\s+$/, ''); if (!v.trim()) return false; d.text = v; return true; };
+      setTimeout(() => ta.focus(), 0);
+    } else if (kind === 'url') {
+      const url = h('input', { class: 'search', value: d.url || '', placeholder: 'https://…', spellcheck: 'false' });
+      const cap = h('input', { class: 'search', value: d.text || '', placeholder: 'Title (optional)', spellcheck: 'false' });
+      body = h('div', { style: 'display:grid;gap:8px' }, url, cap, h('p', { class: 'muted small' }, 'A post, an article or a video. Double-click the card later to change it; select it and press Open to open the link.'));
+      read = () => {
+        let v = url.value.trim();
+        if (!v) return false;
+        if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+        try { new URL(v); } catch (e) { toast('That is not a link'); return null; }
+        d.url = v; d.text = cap.value.trim();
+        return true;
+      };
+      [url, cap].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); }));
+      setTimeout(() => url.focus(), 0);
+    } else {
+      const multi = d.type !== 'text';
+      const input = multi ? h('textarea', { class: 'search', rows: 3, spellcheck: 'false', style: 'width:100%;font-family:inherit;resize:vertical' }) : h('input', { class: 'search', spellcheck: 'false' });
+      input.value = d.text || '';
+      input.placeholder = kind === 'optional' ? 'Optional text' : 'Type your note';
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ok(); } });
+      body = multi ? h('div', {}, input, h('p', { class: 'muted small' }, 'Shift+Enter starts a new line.')) : input;
+      read = () => { const v = input.value.trim(); if (!v && kind === 'text') return false; d.text = v; return true; };
+      setTimeout(() => { input.focus(); input.select(); }, 0);
+    }
+    function ok() { const r = read(); if (r !== null) close(r); }
+    openModal(title, body, {
+      onClose: () => { done = true; resolve(false); },
+      footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: () => close(false) }, 'Cancel'), h('button', { class: 'btn primary', onclick: ok }, 'OK')],
+    });
+  });
+}
+// pick a picture, shrink it to at most 800 px and keep it in the drawing (so it is saved with the layout)
+function askImage(d) {
+  return new Promise((resolve) => {
+    const inp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+    let settled = false;
+    const fin = (v) => { if (!settled) { settled = true; inp.remove(); resolve(v); } };
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return fin(false);
+      const rd = new FileReader();
+      rd.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, 800 / Math.max(im.width, im.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          const png = /png|gif|svg|webp/.test(f.type);
+          d.img = cv.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85);
+          if (d.img.length > 350000) d.img = cv.toDataURL('image/jpeg', 0.8); // keeps the saved layout small
+          // shown at up to 240 px; the drawing's size slider changes it
+          const sk = Math.min(1, 240 / Math.max(cv.width, cv.height));
+          d.iw = Math.round(cv.width * sk); d.ih = Math.round(cv.height * sk);
+          fin(true);
+        };
+        im.onerror = () => { toast('That picture could not be read'); fin(false); };
+        im.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    });
+    // no change event when the picker is cancelled: give up when the window gets the focus back without a file
+    window.addEventListener('focus', () => setTimeout(() => { if (!inp.files || !inp.files.length) fin(false); }, 800), { once: true });
+    document.body.appendChild(inp);
+    inp.click();
   });
 }
 

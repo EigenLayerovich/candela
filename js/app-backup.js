@@ -374,7 +374,14 @@ async function shareLinkDialog(kind, payload, what) {
   setTimeout(() => inp.select(), 50);
 }
 function shareScript(sc) { if (sc) shareLinkDialog('script', { script: { name: sc.name || 'Script', code: sc.code } }, `the script "${sc.name || 'Script'}"`); }
-function shareLayout() { shareLinkDialog('layout', { layout: layoutData() }, 'this layout'); }
+function shareLayout() {
+  // pictures on the charts would make the link far too long: they stay out (a layout file keeps them)
+  const layout = JSON.parse(JSON.stringify(layoutData()));
+  let pics = 0;
+  for (const list of Object.values(layout.drawings || {})) for (const d of list || []) if (d && d.img) { delete d.img; pics++; }
+  if (pics) toast(`${pics} picture${pics > 1 ? 's' : ''} left out of the link (too big for a link); a layout file keeps them.`, 'info', 4000);
+  shareLinkDialog('layout', { layout }, 'this layout');
+}
 async function openShared(text) {
   const m = /#share=([A-Za-z0-9_-]+)/.exec(String(text || ''));
   if (!m) { toast('That isn\'t a Baizak Charts share link.', 'warn'); return; }

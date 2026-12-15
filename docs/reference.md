@@ -5,6 +5,7 @@ The project's files, and the limits to know about.
 ## Files
 
 - `js/chart.js`: canvas chart engine (panes, axes, rendering, crosshair, interaction)
+- `js/glyphs.js`: the emojis, stickers and icons for the smiley button, and how each is drawn
 - `js/drawings.js`: the drawing tools (each tool's points and how it's drawn; also used for selecting them)
 - `js/indicators.js`: indicator math + definitions
 - `js/script.js`: Baizak Script: lexer, parser, checker, interpreter, built-in functions

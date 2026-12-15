@@ -10,7 +10,7 @@ const AI_CID = Math.random().toString(36).slice(2, 12); // this window, so the s
 function aiHello() { if (srv.connected) srvApi('POST', '/api/mcp/hello', { cid: AI_CID }).catch(() => {}); }
 window.addEventListener('focus', aiHello);
 
-const AI_DRAW = { horizontal_line: 'hline', horizontal_ray: 'hray', vertical_line: 'vline', trend_line: 'trend', ray: 'ray', rectangle: 'rect', fibonacci: 'fib', arrow: 'arrow', text: 'text' };
+const AI_DRAW = { horizontal_line: 'hline', horizontal_ray: 'hray', vertical_line: 'vline', trend_line: 'trend', ray: 'ray', rectangle: 'rect', fibonacci: 'fib', arrow: 'arrow', text: 'text', note: 'note', callout: 'callout', price_note: 'pricenote', pin: 'pin', signpost: 'signpost', flag_mark: 'flagmark', price_label: 'pricelabel', table: 'table' };
 const aiIso = (t) => new Date(t).toISOString().replace('.000Z', 'Z');
 const aiR = (v) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(8) : null);
 function aiSlot(n) {
@@ -169,7 +169,8 @@ const AI_TOOLS = {
       id: uid(), type, color: /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(a.color || '') ? a.color : null, width: tool.width || 1.5, by: 'ai',
       pts: pts.map((q) => ({ t: aiTime(q.time, c), p: typeof q.price === 'number' && isFinite(q.price) ? q.price : last ? last.c : 0 })),
     };
-    if (type === 'text') d.text = String(a.text || 'Note').slice(0, 300);
+    if (type === 'table') d.text = String(a.text || 'Level | Price').slice(0, 2000);
+    else if (['text', 'note', 'callout', 'comment'].includes(type)) d.text = String(a.text || 'Note').slice(0, 300);
     else if (a.text) d.text = String(a.text).slice(0, 120);
     if (tool.init) tool.init(d, c._dapi());
     c.drawings.push(d);

@@ -1,4 +1,10 @@
-## New in 1.51.1
+## New in 1.52.0
+
+- **Annotation tools**: a new group in the left toolbar with Text, Note, Price note, Pin, Table, Callout, Comment, Price label, Signpost and Flag mark, plus Image (a picture on the chart) and Post or link (a card that opens a post, article or video). Double-click one to edit it.
+- **Emojis, stickers and icons**: the smiley button in the left toolbar opens a picker with emojis, badges like BUY, SELL, HODL and TO THE MOON, and simple icons. Pick one, then click the chart. Recently used ones stay at the top.
+- **AI connector**: the assistant can also add notes, callouts, price notes, pins, signposts, flag marks, price labels and tables.
+
+## In 1.51.1
 
 - **Calendar flags on charts are off by default**: turn them on in Market → Calendar. When they're on, each event has only a short marker above the time axis instead of a dashed line across the whole chart.
 

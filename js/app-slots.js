@@ -60,6 +60,7 @@ class Slot {
       $(act === 'log' ? '#logBtn' : '#pctBtn').click();
     };
     c.askText = (v) => askText('Text note', v, 'Type your note');
+    c.askFor = (kind, d) => askFor(kind, d);
     c.onCrosshairMove = (t) => {
       if (!state.sync.crosshair) return;
       for (const s of slots) if (s !== this) s.chart.setSyncTime(t);
@@ -760,7 +761,21 @@ class Slot {
     if (d.type === 'rect') kids.push(h('button', { class: 'db-btn', title: 'Alert when the price enters or leaves this zone', onclick: () => openRectAlertDialog(this, d) }, 'Alert'));
     if (['hline', 'hray', 'crossline'].includes(d.type)) kids.push(h('button', { class: 'db-btn', title: 'Create a price alert at this line', onclick: () => addAlert(this.symbol, d.pts[0].p) }, 'Alert'));
     if (d.type === 'arrowup' || d.type === 'arrowdown') kids.push(h('button', { class: 'db-btn', onclick: async () => { const t = await askText('Label', d.text || '', 'Optional text'); if (t !== null && t !== undefined) { d.text = t; changed(); } } }, d.text ? 'Edit text' : 'Add text'));
-    if (d.type === 'text') kids.push(h('button', { class: 'db-btn', onclick: async () => { const t = await askText('Text note', d.text); if (t) { d.text = t; changed(); } } }, 'Edit'));
+    const tl = DR.TOOLS[d.type] || {};
+    if (tl.ask || tl.askText) kids.push(h('button', { class: 'db-btn', title: 'Double-click the drawing does the same', onclick: () => c.editDrawing(d).then(() => this.showDrawBar(c.selected)) }, d.type === 'image' ? 'Replace image' : d.type === 'post' ? 'Edit link' : d.type === 'table' ? 'Edit table' : 'Edit'));
+    if (d.type === 'post' && d.url) kids.push(h('button', { class: 'db-btn', title: d.url, onclick: () => { if (/^https?:\/\//i.test(d.url)) openLink(d.url); } }, 'Open'));
+    if (d.type === 'glyph') {
+      const sizes = [...new Set([20, 28, 36, 48, 64, 96, d.size || 36])].sort((a, b) => a - b);
+      const sz = h('select', { title: 'Size' }, sizes.map((v) => h('option', { value: v, selected: (d.size || 36) === v }, v + 'px')));
+      sz.addEventListener('change', () => { d.size = +sz.value; changed(); });
+      kids.push(sz);
+    }
+    if (d.type === 'image' && d.iw) {
+      const cur = Math.max(d.iw, d.ih), sizes = [...new Set([120, 180, 240, 320, 480, 640, cur])].sort((a, b) => a - b);
+      const sz = h('select', { title: 'Size' }, sizes.map((v) => h('option', { value: v, selected: cur === v }, v + 'px')));
+      sz.addEventListener('change', () => { const k = +sz.value / Math.max(d.iw, d.ih); d.iw = Math.round(d.iw * k); d.ih = Math.round(d.ih * k); changed(); });
+      kids.push(sz);
+    }
     const del = h('button', { class: 'db-btn danger', title: 'Delete (Del)', onclick: () => c.deleteSelected() });
     del.innerHTML = svg('trash');
     kids.push(del);

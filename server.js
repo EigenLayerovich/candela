@@ -43,7 +43,7 @@ const events = new EventEmitter(); // 'fired' (event) — the desktop app shows 
 
 // ---------------------------------------------------------------------- shared app code
 globalThis.window = globalThis;
-for (const f of ['indicators.js', 'script.js', 'pine.js', 'pine-lib.js', 'pine-run.js', 'backtest.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js', 'screener.js']) require(path.join(ROOT, 'js', f));
+for (const f of ['indicators.js', 'script.js', 'pine.js', 'pine-lib.js', 'pine-run.js', 'backtest.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js', 'screener.js', 'whales.js', 'news.js']) require(path.join(ROOT, 'js', f));
 const IND = globalThis.Indicators, CS = globalThis.CandelaScript, AL = globalThis.CandelaAlerts, MD = globalThis.MarketData;
 // Interactive Brokers through IB Gateway on this computer (off until turned on in the app)
 const IBK = require(path.join(ROOT, 'ibkr.js'));
@@ -55,7 +55,7 @@ const log = (...a) => console.log(new Date().toISOString().replace('T', ' ').sli
 // ---------------------------------------------------------------------- storage
 const DEFAULT_SETTINGS = { mcp: { enabled: false, token: '' }, ntfy: { server: 'https://ntfy.sh', topic: '' }, telegram: { token: '', chatId: '' }, webhook: { url: '' }, discord: { url: '' }, slack: { url: '' }, twelveData: { key: '', perMin: 8, perDay: 800 }, ibkr: { enabled: false, host: '127.0.0.1', port: 4001, clientId: 77 } };
 const CHANNELS = ['ntfy', 'telegram', 'discord', 'slack', 'webhook'];
-let db = { version: VERSION, alerts: [], screens: [], scripts: [], settings: clone(DEFAULT_SETTINGS), events: [] };
+let db = { version: VERSION, alerts: [], screens: [], scripts: [], reminders: [], settings: clone(DEFAULT_SETTINGS), events: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
 function loadDb() {
@@ -156,6 +156,23 @@ function fire(a, message) {
     for (const r of results) if (!r.ok) log(`  ${r.channel} failed: ${r.error}`);
     if (!results.length) log('  (no notification channels set up: open the app → Alerts → server settings)');
   });
+}
+
+// ---------------------------------------------------------------------- calendar reminders
+function runReminders() {
+  const now = Date.now(), due = (db.reminders || []).filter((r) => now >= r.t - r.lead * 60e3);
+  if (!due.length) return;
+  db.reminders = db.reminders.filter((r) => !due.includes(r));
+  for (const r of due) {
+    const mins = Math.round((r.t - now) / 60e3);
+    const message = `📅 ${r.title} ${mins > 0 ? `in ${mins} minute${mins === 1 ? '' : 's'}` : 'now'}${r.info ? ` (${r.info})` : ''}`;
+    log('REMINDER', message);
+    const ev = { id: crypto.randomUUID(), alertId: null, message, t: now };
+    db.events.unshift(ev); db.events.length = Math.min(db.events.length, 100);
+    broadcast('fired', ev); events.emit('fired', ev);
+    notifyAll(db.settings, message).then((results) => { for (const x of results) if (!x.ok) log(`  ${x.channel} failed: ${x.error}`); });
+  }
+  saveSoon(); broadcast('reminders', db.reminders);
 }
 
 // ---------------------------------------------------------------------- Telegram: chart picture and buttons
@@ -730,6 +747,35 @@ async function handleApi(req, res, url) {
     }
   }
   if (p === '/api/settings' && m === 'GET') return send(res, 200, publicSettings());
+  // news headlines and the economic calendar (js/news.js): those sites don't let web pages read them
+  if (p === '/api/news' && m === 'GET') {
+    const coin = String(url.searchParams.get('coin') || '').slice(0, 20);
+    try { return send(res, 200, await globalThis.CandelaNews.news(coin)); } catch (e) { return send(res, 502, { error: e.message }); }
+  }
+  if (p === '/api/calendar' && m === 'GET') {
+    try { return send(res, 200, await globalThis.CandelaNews.calendar()); } catch (e) { return send(res, 502, { error: e.message }); }
+  }
+  // reminders for calendar events: a notification some minutes before (phone, Telegram… like alerts)
+  if (p === '/api/reminders' && m === 'GET') return send(res, 200, db.reminders || []);
+  if (p === '/api/reminders' && m === 'POST') {
+    const b = await readJson(req);
+    if (!(num(b.t) > Date.now() - 60e3) || !str(b.title, 200)) throw new BadRequest('A reminder needs a time and a title');
+    const r = { id: crypto.randomUUID().slice(0, 12), t: b.t, title: b.title, lead: Math.max(0, Math.min(1440, Math.round(num(b.lead) ?? 10))), info: str(b.info, 200) ? b.info : '' };
+    (db.reminders = db.reminders || []).push(r);
+    saveSoon(); broadcast('reminders', db.reminders);
+    return send(res, 201, r);
+  }
+  if ((mm = p.match(/^\/api\/reminders\/([A-Za-z0-9_-]+)$/)) && m === 'DELETE') {
+    db.reminders = (db.reminders || []).filter((x) => x.id !== mm[1]);
+    saveSoon(); broadcast('reminders', db.reminders);
+    return send(res, 200, { ok: true });
+  }
+  // large Hyperliquid positions on a coin (js/whales.js): the server keeps the big leaderboard file
+  if (p === '/api/hl/whales' && m === 'GET') {
+    const coin = String(url.searchParams.get('coin') || '');
+    if (!/^[A-Za-z0-9:._-]{1,30}$/.test(coin)) throw new BadRequest('Unknown coin');
+    try { return send(res, 200, await globalThis.CandelaWhales.forCoin(coin)); } catch (e) { return send(res, 502, { error: e.message }); }
+  }
   // ---- AI connector (mcp.js): settings, and the app window answering tool calls
   if (p === '/api/mcp' && m === 'GET') return send(res, 200, { enabled: !!db.settings.mcp.enabled, token: db.settings.mcp.token, port: server.address().port });
   if (p === '/api/mcp' && m === 'PUT') {
@@ -955,7 +1001,7 @@ function start(opts = {}) {
       MD.loadBStocks().catch(() => {}); // only for nicer names in notifications (NVDAB instead of NVDABUSDT)
       db.scripts.forEach(compileScript);
       syncFeeds();
-      timers.push(setInterval(runScreens, 60000), setInterval(pollTelegram, 2000),
+      timers.push(setInterval(runScreens, 60000), setInterval(pollTelegram, 2000), setInterval(runReminders, 20000),
         setInterval(pollPrices, 5000), setInterval(pollExchangePrices, 6000), setInterval(pollStockPrices, 30000), setInterval(sweepExpired, 30000),
         setInterval(() => { for (const res of clients) res.write(': keep-alive\n\n'); }, 25000));
       const port = server.address().port;

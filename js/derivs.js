@@ -158,6 +158,13 @@
   const LABEL = { oi: 'open interest', funding: 'funding', lsr: 'long/short ratio' };
   // { source, series, perHours (funding) } for a chart's symbol and timeframe
   async function history(sym, kind, tf) {
+    if (kind === 'whales') {
+      // large Hyperliquid positions on this coin (js/whales.js)
+      const c = coinOf(sym);
+      if (!c || !root.CandelaWhales) throw new Error('No Hyperliquid data for this market');
+      const series = await root.CandelaWhales.forCoin(c);
+      return { source: `Hyperliquid, top ${root.CandelaWhales.TOP} accounts`, series, coin: c };
+    }
     const ex = MD.exchangeOf(sym), coin = coinOf(sym);
     const own = ex && OWN[ex.id] && OWN[ex.id][kind] ? [OWN[ex.id]] : [];
     if (!coin && !own.length) throw new Error(`No ${LABEL[kind]} data for this market`);

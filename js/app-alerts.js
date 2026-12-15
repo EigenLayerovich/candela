@@ -585,17 +585,63 @@ function renderObjTree() {
       btn2(ind.visible ? EYE : EYE_OFF, ind.visible ? 'Hide' : 'Show', () => { c.toggleIndicator(ind.id); active.persistIndicators(); }, !ind.visible),
       btn2('<path d="M6 6l12 12M18 6L6 18"/>', 'Remove', () => { c.removeIndicator(ind.id); active.persistIndicators(); })));
   }
-  list.appendChild(h('div', { class: 'ot-group' }, `Drawings (${c.drawings.length})`));
-  if (!c.drawings.length) list.appendChild(h('div', { class: 'ot-empty muted' }, 'No drawings on this symbol.'));
+  // drawings, in groups you make (groups can hold groups); a group hides, shows, locks or deletes together
+  const G = (state.dgroups = state.dgroups || {}), groups = (G[active.symbol] = (G[active.symbol] || []).filter((g) => g && g.id));
+  const saveGroups = () => { save(); renderObjTree(); };
+  const inGroup = (gid) => c.drawings.filter((d) => d.group === gid);
+  const subGroups = (gid) => groups.filter((g) => (g.parent || null) === gid);
+  const allIn = (gid) => [...inGroup(gid), ...subGroups(gid).flatMap((g) => allIn(g.id))];
+  list.appendChild(h('div', { class: 'ot-group ot-group-row' }, `Drawings (${c.drawings.length})`,
+    h('button', { class: 'ot-add', title: 'New group (drawings can then be moved into it)', onclick: async () => { const n = await askText('New group', 'Group ' + (groups.length + 1)); if (!n) return; groups.push({ id: uid(), name: n.slice(0, 40), parent: null, open: true }); saveGroups(); } }, '+ Group')));
+  if (!c.drawings.length && !groups.length) list.appendChild(h('div', { class: 'ot-empty muted' }, 'No drawings on this symbol.'));
   const DRW = window.CandelaDrawings;
-  [...c.drawings].reverse().forEach((d) => {
+  const FOLDER = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+  // the "move to group" menu for a drawing or a group
+  const moveMenu = (e, what) => {
+    const menu = $('#ctxMenu');
+    menu.innerHTML = '';
+    const it = (label, fn) => menu.appendChild(h('button', { class: 'ctx-item', onclick: () => { menu.classList.add('hidden'); fn(); } }, label));
+    menu.appendChild(h('div', { class: 'ctx-label' }, 'Move to group'));
+    const cur = what.drawing ? what.drawing.group || null : what.group.parent || null;
+    const banned = what.group ? new Set([what.group.id, ...(function sub(id) { return subGroups(id).flatMap((g) => [g.id, ...sub(g.id)]); })(what.group.id)]) : new Set();
+    it((cur ? '\u2003' : '✓ ') + 'No group', () => { if (what.drawing) { delete what.drawing.group; c.onDrawingsChange(); } else what.group.parent = null; saveGroups(); });
+    for (const g of groups) if (!banned.has(g.id)) it((cur === g.id ? '✓ ' : '\u2003') + g.name, () => { if (what.drawing) { what.drawing.group = g.id; c.onDrawingsChange(); } else what.group.parent = g.id; saveGroups(); });
+    menu.classList.remove('hidden');
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 220) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8) + 'px';
+  };
+  const drawingRow = (d, depth) => {
     const name = (DRW.TOOLS[d.type] ? DRW.TOOLS[d.type].name : d.type) + (d.text ? ` “${d.text}”` : DRW.TOOLS[d.type] && DRW.TOOLS[d.type].axis ? ` ${c.fmtPrice(d.pts[0].p)}` : '');
-    list.appendChild(h('div', { class: 'ot-row' + (d.hidden ? ' off' : '') + (c.selected === d ? ' sel' : ''), title: 'Select and show on the chart', onclick: () => { if (d.hidden) return; c.select(d); c.scrollToTime(d.pts[0].t); renderObjTree(); } },
+    return h('div', { class: 'ot-row' + (d.hidden ? ' off' : '') + (c.selected === d ? ' sel' : ''), style: `padding-left:${8 + depth * 14}px`, title: 'Select and show on the chart', onclick: () => { if (d.hidden) return; c.select(d); c.scrollToTime(d.pts[0].t); renderObjTree(); } },
       icon(DRW.ICONS[d.type] || ''), h('span', { class: 'ot-name' }, name),
+      btn2(FOLDER, 'Move to a group', () => {}, !!d.group),
       btn2(d.locked ? LOCK : UNLOCK, d.locked ? 'Unlock' : 'Lock', () => { d.locked = !d.locked; c.onDrawingsChange(); }, d.locked),
       btn2(d.hidden ? EYE_OFF : EYE, d.hidden ? 'Show' : 'Hide', () => { d.hidden = !d.hidden; if (d.hidden && c.selected === d) c.select(null); c.onDrawingsChange(); c.invalidate(); }, d.hidden),
-      btn2('<path d="M6 6l12 12M18 6L6 18"/>', 'Delete', () => { c.drawings = c.drawings.filter((x) => x !== d); if (c.selected === d) c.select(null); c.onDrawingsChange(); c.invalidate(); })));
-  });
+      btn2('<path d="M6 6l12 12M18 6L6 18"/>', 'Delete', () => { c.drawings = c.drawings.filter((x) => x !== d); if (c.selected === d) c.select(null); c.onDrawingsChange(); c.invalidate(); }));
+  };
+  const wireMove = (row, what) => { const b = row.querySelector('.ot-btn[title="Move to a group"]'); if (b) b.onclick = (e) => { e.stopPropagation(); moveMenu(e, what); }; return row; };
+  const groupBlock = (g, depth) => {
+    const items = allIn(g.id), hidden = items.length && items.every((d) => d.hidden), locked = items.length && items.every((d) => d.locked);
+    const head = h('div', { class: 'ot-row ot-grp' + (hidden ? ' off' : ''), style: `padding-left:${8 + depth * 14}px`, title: g.open === false ? 'Open' : 'Close', onclick: () => { g.open = g.open === false; saveGroups(); } },
+      h('span', { class: 'ot-chev' + (g.open === false ? ' shut' : '') }, '▾'), icon(FOLDER), h('span', { class: 'ot-name' }, `${g.name} (${items.length})`),
+      btn2(FOLDER, 'Move to a group', () => {}),
+      btn2('<path d="M4 20h4L20 8l-4-4L4 16z"/>', 'Rename', async () => { const n = await askText('Rename group', g.name); if (n) { g.name = n.slice(0, 40); saveGroups(); } }),
+      btn2(locked ? LOCK : UNLOCK, locked ? 'Unlock all' : 'Lock all', () => { for (const d of items) d.locked = !locked; c.onDrawingsChange(); }, locked),
+      btn2(hidden ? EYE_OFF : EYE, hidden ? 'Show all' : 'Hide all', () => { for (const d of items) d.hidden = !hidden; if (!hidden && c.selected && items.includes(c.selected)) c.select(null); c.onDrawingsChange(); c.invalidate(); }, hidden),
+      btn2('<path d="M6 6l12 12M18 6L6 18"/>', 'Delete the group (its drawings stay, ungrouped)', () => {
+        for (const d of inGroup(g.id)) delete d.group;
+        for (const sg of subGroups(g.id)) sg.parent = g.parent || null;
+        groups.splice(groups.indexOf(g), 1); c.onDrawingsChange(); saveGroups();
+      }));
+    const out = [wireMove(head, { group: g })];
+    if (g.open !== false) {
+      for (const sg of subGroups(g.id)) out.push(...groupBlock(sg, depth + 1));
+      for (const d of [...inGroup(g.id)].reverse()) out.push(wireMove(drawingRow(d, depth + 1), { drawing: d }));
+    }
+    return out;
+  };
+  for (const g of subGroups(null)) list.append(...groupBlock(g, 0));
+  for (const d of [...c.drawings].reverse()) if (!d.group || !groups.some((g) => g.id === d.group)) list.appendChild(wireMove(drawingRow(d, 0), { drawing: d }));
   box.appendChild(list);
 }
 

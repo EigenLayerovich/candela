@@ -364,6 +364,7 @@
       this.percentMode = false;  // percent price scale (always on while comparing)
       this._base = null;         // { i, v }: the bar the percent scale is measured from
       this.drawings = [];
+      this.events = []; // economic calendar events shown on the time axis: { t, title, country, impact, forecast, previous }
       this.alerts = [];
       this.tool = 'cursor';
       this.magnet = false;
@@ -1257,6 +1258,7 @@
       ctx.fillRect(0, this.H - this.timeH, this.W, 1);
       this._drawTimeAxis(timeTicks);
       this._drawRangeAxes();
+      if (this.events.length) this._drawEvents();
       this._drawCrosshair();
       if (this.picking && this.hover && this.hover.x < this.plotW) {
         // Bar Replay: show where the replay would start
@@ -1531,9 +1533,13 @@
     // traded, stacked to the right from the session's start; the widest row is the point of control
     _tpoKey(t) {
       const iv = this.rawInterval, D = 86400e3, lt = t + tzOffset(t);
-      if (iv <= 3600e3) return Math.floor(lt / D);                // a day of up-to-1-hour periods
-      if (iv <= 4 * 3600e3) return Math.floor((lt / D + 3) / 7);  // a week (Monday) of 2–4 hour periods
-      const d = new Date(lt); return d.getUTCFullYear() * 12 + d.getUTCMonth(); // a month of days
+      // a composite merges N sessions into one profile (Chart settings → TPO → Sessions per profile)
+      const n = Math.max(1, Math.round(((this.brickOpts.tpo || {}).merge) || 1));
+      let k;
+      if (iv <= 3600e3) k = Math.floor(lt / D);                // a day of up-to-1-hour periods
+      else if (iv <= 4 * 3600e3) k = Math.floor((lt / D + 3) / 7);  // a week (Monday) of 2–4 hour periods
+      else { const d = new Date(lt); k = d.getUTCFullYear() * 12 + d.getUTCMonth(); } // a month of days
+      return n > 1 ? Math.floor(k / n) : k;
     }
     tpoRowSize(p) {
       const o = this.brickOpts.tpo || {};
@@ -1594,6 +1600,17 @@
               else { ctx.fillStyle = r === poc ? T.alert : col; ctx.fillRect(xx + (sp > 3 ? 0.5 : 0), yT + (rowPx > 3 ? 0.5 : 0), Math.max(1, sp - (sp > 3 ? 1 : 0)), Math.max(1, yB - yT - (rowPx > 3 ? 1 : 0))); }
             }
           }
+          // single prints: rows inside the profile only one period traded at (a fast move, often revisited)
+          if ((this.brickOpts.tpo || {}).singles !== false) {
+            const kmin = keys[0], kmax = keys[keys.length - 1];
+            ctx.fillStyle = withAlpha(T.line, 0.85);
+            for (const r of keys) {
+              if (r === kmin || r === kmax || rows.get(r).length !== 1) continue;
+              const yT = this.yOf(p, (r + 1) * rs), yB = this.yOf(p, r * rs);
+              if (yB < p.top || yT > p.top + p.h) continue;
+              ctx.fillRect(Math.round(x0) - 7, yT + 0.5, 3, Math.max(1, yB - yT - 1));
+            }
+          }
           // initial balance (first two periods), the open and the close
           const ib = B.slice(s0, Math.min(s1, s0 + 1) + 1), ibH = Math.max(...ib.map((x) => x.h)), ibL = Math.min(...ib.map((x) => x.l));
           ctx.fillStyle = T.line; ctx.fillRect(Math.round(x0) - 3, this.yOf(p, ibH), 2, Math.max(1, this.yOf(p, ibL) - this.yOf(p, ibH)));
@@ -1642,6 +1659,27 @@
       }
       const rowPx = Math.abs(this.yOf(p, B[hi].c + rs) - this.yOf(p, B[hi].c));
       const text = sp >= 56 && rowPx >= 10;
+      const FO = this.brickOpts.footprint || {}, view = FO.view || 'bidask';
+      // untouched points of control: each candle's busiest price, carried right until a later candle trades
+      // through it (from the first candle with trade data on screen)
+      if (FO.naked !== false) {
+        const pocs = [];
+        for (let i = lo; i <= hi; i++) {
+          const c = cells[i - lo];
+          if (c) { let pr = null, pv = -1; for (const [r, v] of c.rows) if (v[0] + v[1] > pv) { pv = v[0] + v[1]; pr = (r + 0.5) * rs; } pocs.push({ i, price: pr, end: null }); }
+          for (const q of pocs) if (q.end === null && q.i < i && B[i].l <= q.price && B[i].h >= q.price) q.end = i;
+        }
+        ctx.save();
+        ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+        for (const q of pocs) {
+          if (q.end !== null) continue;
+          const y = Math.round(this.yOf(p, q.price)) + 0.5;
+          if (y < p.top || y > p.top + p.h) continue;
+          ctx.strokeStyle = withAlpha(T.alert, 0.75);
+          ctx.beginPath(); ctx.moveTo(this.xAt(q.i) + sp / 2, y); ctx.lineTo(this.plotW, y); ctx.stroke();
+        }
+        ctx.restore();
+      }
       ctx.font = `${Math.max(9, Math.min(12, Math.floor(rowPx * 0.8)))}px ${font}`;
       ctx.textBaseline = 'middle';
       const fmtV = (v) => (v >= 1000 ? fmtCompact(v) : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v > 0 ? (+v.toPrecision(2)).toString() : '0');
@@ -1663,10 +1701,48 @@
         ctx.fillRect(Math.round(left + 1), Math.round(Math.min(yo, yc)), 3, Math.max(1, Math.round(Math.abs(yc - yo))));
         let poc = null, pv = -1;
         for (const [r, v] of c.rows) if (v[0] + v[1] > pv) { pv = v[0] + v[1]; poc = r; }
+        // stacked imbalances: three or more rows in a row where one side outweighs the other 3 to 1 (diagonally)
+        const imbAt = (r) => {
+          const v = c.rows.get(r); if (!v) return 0;
+          const below = c.rows.get(r - 1), above = c.rows.get(r + 1);
+          if (v[0] > 0 && below && below[1] > 0 && v[0] >= 3 * below[1]) return 1;
+          if (v[1] > 0 && above && above[0] > 0 && v[1] >= 3 * above[0]) return -1;
+          return 0;
+        };
+        if (FO.stacked !== false) {
+          const rk = [...c.rows.keys()].sort((a2, b2) => a2 - b2);
+          let run = [], side = 0;
+          const flush = () => {
+            if (run.length >= 3) {
+              const yT = this.yOf(p, (run[run.length - 1] + 1) * rs), yB = this.yOf(p, run[0] * rs);
+              ctx.fillStyle = withAlpha(side > 0 ? T.up : T.down, 0.13);
+              ctx.fillRect(xc + sp / 2, yT, Math.max(0, this.plotW - xc - sp / 2), yB - yT);
+              ctx.fillStyle = side > 0 ? T.up : T.down;
+              ctx.fillRect(Math.round(left + w - 2), yT, 2, yB - yT);
+            }
+            run = []; side = 0;
+          };
+          for (const r of rk) { const m = imbAt(r); if (m && (m === side || !run.length) && (!run.length || r === run[run.length - 1] + 1)) { run.push(r); side = m; } else { flush(); if (m) { run.push(r); side = m; } } }
+          flush();
+        }
+        let dmax = 0;
+        if (view === 'delta') for (const v of c.rows.values()) dmax = Math.max(dmax, Math.abs(v[0] - v[1]));
         for (const [r, v] of c.rows) {
           const yT = this.yOf(p, (r + 1) * rs), yB = this.yOf(p, r * rs);
           if (yB < p.top || yT > p.top + p.h) continue;
           const hh = Math.max(1, yB - yT - (rowPx > 4 ? 1 : 0));
+          if (view === 'volume' || view === 'delta') {
+            // one bar per row: total volume (a profile), or buys minus sells
+            const tot = v[0] + v[1], d = v[0] - v[1], frac = view === 'volume' ? (vmax ? tot / (2 * vmax) : 0) : dmax ? Math.abs(d) / dmax : 0;
+            ctx.fillStyle = view === 'volume' ? withAlpha(T.line, 0.25 + 0.5 * frac) : withAlpha(d >= 0 ? T.up : T.down, 0.2 + 0.6 * frac);
+            ctx.fillRect(cx0, yT, Math.max(1, cw * Math.min(1, frac)), hh);
+            if (r === poc) { ctx.strokeStyle = T.alert; ctx.lineWidth = 1; ctx.strokeRect(Math.round(cx0) + 0.5, Math.round(yT) + 0.5, Math.round(cw) - 1, Math.max(1, Math.round(hh) - 1)); }
+            if (text) {
+              ctx.textAlign = 'left'; ctx.fillStyle = view === 'delta' ? (d >= 0 ? T.up : T.down) : T.textStrong; ctx.font = `${Math.max(9, Math.min(12, Math.floor(rowPx * 0.8)))}px ${font}`;
+              ctx.fillText(view === 'volume' ? fmtV(tot) : (d >= 0 ? '+' : '−') + fmtV(Math.abs(d)), cx0 + 4, (yT + yB) / 2 + 0.5);
+            }
+            continue;
+          }
           // shade each side by its own volume
           ctx.fillStyle = withAlpha(T.down, 0.1 + 0.75 * (vmax ? v[1] / vmax : 0)); ctx.fillRect(cx0, yT, half - 0.5, hh);
           ctx.fillStyle = withAlpha(T.up, 0.1 + 0.75 * (vmax ? v[0] / vmax : 0)); ctx.fillRect(cx0 + half + 0.5, yT, half - 0.5, hh);
@@ -1681,6 +1757,15 @@
             ctx.textAlign = 'left'; ctx.fillStyle = bImb ? T.up : T.textStrong; ctx.font = `${bImb ? '700 ' : ''}${Math.max(9, Math.min(12, Math.floor(rowPx * 0.8)))}px ${font}`;
             ctx.fillText(fmtV(v[0]), cx0 + half + 3, ym);
           }
+        }
+        // unfinished auctions: both buyers and sellers traded at the candle's very top (or bottom) row, so the
+        // auction there didn't finish; price often comes back to it
+        if (FO.unfinished !== false) {
+          const rk = [...c.rows.keys()], top = Math.max(...rk), bot = Math.min(...rk), vt = c.rows.get(top), vb = c.rows.get(bot);
+          ctx.fillStyle = T.warn || '#F5A623';
+          const mark = (r, upSide) => { const y = this.yOf(p, upSide ? (r + 1) * rs : r * rs); ctx.beginPath(); ctx.moveTo(left + w - 1, y); ctx.lineTo(left + w - 7, y + (upSide ? -4 : 4)); ctx.lineTo(left + w - 13, y); ctx.closePath(); ctx.fill(); };
+          if (vt && vt[0] > 0 && vt[1] > 0 && rk.length > 1) mark(top, true);
+          if (vb && vb[0] > 0 && vb[1] > 0 && rk.length > 1) mark(bot, false);
         }
         // the candle's delta (buys minus sells) and volume under it
         if (sp >= 40) {
@@ -1983,6 +2068,40 @@
           ctx.textAlign = 'left';
           ctx.fillText(`${q >= 0 ? '+' : '−'}${Math.abs(q).toFixed(Math.abs(q) >= 100 ? 1 : 2)}%`, x + 7, y0 + h / 2 + 0.5);
         }
+      }
+      ctx.restore();
+    }
+
+    setEvents(list) { this.events = list || []; this.invalidate(); }
+    // economic events as small flags just above the time axis (red: high impact, orange: medium); hovering
+    // one shows what it is
+    _drawEvents() {
+      const ctx = this.ctx, T = this.theme, y0 = this.H - this.timeH, font = getComputedStyle(this.el).fontFamily;
+      let hovered = null;
+      ctx.save();
+      ctx.font = `600 9px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const placed = [];
+      for (const e of this.events) {
+        const x = Math.round(this.xAt(this.timeToIndex(e.t))) + 0.5;
+        if (x < 4 || x > this.plotW - 4) continue;
+        const col = e.impact === 'High' ? T.down : e.impact === 'Medium' ? (T.alert || '#F5A623') : T.text;
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(x, this.main.top); ctx.lineTo(x, y0 - 14); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        const lvl = placed.filter((px) => Math.abs(px - x) < 26).length; // stack flags that would overlap
+        placed.push(x);
+        const yy = y0 - 8 - lvl * 13;
+        ctx.fillStyle = col; ctx.fillRect(x - 11, yy - 5, 22, 11);
+        ctx.fillStyle = '#fff'; ctx.fillText(e.country.slice(0, 3), x, yy + 0.5);
+        if (this.hover && Math.abs(this.hover.x - x) <= 11 && Math.abs(this.hover.y - yy) <= 7) hovered = { e, x, y: yy };
+      }
+      if (hovered) {
+        const { e, x, y } = hovered, d = new Date(e.t + tzOffset(e.t));
+        const lines = [`${e.country} · ${e.title}`, `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())} · ${e.impact} impact${e.forecast ? ' · forecast ' + e.forecast : ''}${e.previous ? ' · previous ' + e.previous : ''}`];
+        ctx.font = `11px ${font}`;
+        const w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16, hgt = 36, bx = clamp(x - w / 2, 4, this.plotW - w - 4), by = y - 12 - hgt;
+        ctx.fillStyle = T.crossLabel; ctx.fillRect(bx, by, w, hgt);
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+        lines.forEach((l, k) => ctx.fillText(l, bx + 8, by + 11 + k * 15));
       }
       ctx.restore();
     }

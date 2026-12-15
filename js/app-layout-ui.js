@@ -417,10 +417,25 @@ function openBrickSettings() {
     size.addEventListener('input', () => { if (+size.value > 0) { o.size = +size.value; apply(); } });
     size.disabled = mode.value !== 'fixed';
     row('Row size', mode, size);
+    const check = (key, label, tip) => { const cb = h('input', { type: 'checkbox', checked: o[key] !== false }); cb.addEventListener('change', () => { o[key] = cb.checked; apply(); }); form.appendChild(h('label', { title: tip || '' }, h('span', {}, label), cb)); };
+    if (type === 'footprint') {
+      const view = h('select', {}, h('option', { value: 'bidask' }, 'Sells × buys'), h('option', { value: 'delta' }, 'Delta (buys − sells)'), h('option', { value: 'volume' }, 'Volume profile'));
+      view.value = o.view || 'bidask';
+      view.addEventListener('change', () => { o.view = view.value; apply(); });
+      row('Show in each row', view);
+      check('stacked', 'Stacked imbalances', 'Three or more imbalanced rows in a row: shaded to the right, where price often reacts');
+      check('unfinished', 'Unfinished auctions', 'Both sides traded at the candle\'s top or bottom row (an orange marker)');
+      check('naked', 'Untouched points of control', 'Each candle\'s busiest price, as a dashed line until price trades through it');
+    }
     if (type === 'tpo') {
       const va = num(o.va || 70, 1);
       va.addEventListener('input', () => { const v = Math.round(+va.value); if (v >= 10 && v <= 100) { o.va = v; apply(); } });
       row('Value area (%)', va);
+      const merge = h('select', {}, [1, 2, 3, 5, 10, 20].map((n) => h('option', { value: n }, n === 1 ? 'One session per profile' : `${n} sessions in one (composite)`)));
+      merge.value = String(o.merge || 1);
+      merge.addEventListener('change', () => { o.merge = +merge.value; apply(); });
+      row('Profiles', merge);
+      check('singles', 'Single prints', 'Rows only one period traded at: marked with a blue bar at the left');
     }
     form.appendChild(h('p', { class: 'muted' }, type === 'tpo'
       ? 'Each candle of a session is a letter (A, B, C…) at every price row it traded. The widest row is the point of control; the brighter rows hold the value area (70% of the letters). The blue bar left of each session is the initial balance (its first two candles); the arrows mark the open and the close.'
@@ -533,6 +548,7 @@ function toggleLayoutMenu() {
   } }, 'Save this layout as…'));
   if (!PREVIEW) saved.appendChild(h('div', { class: 'saved-file' },
     h('button', { class: 'btn ghost equal-btn', title: 'Save the charts, their drawings and scripts to a file', onclick: () => { menu.classList.add('hidden'); exportLayoutFile(); } }, 'Export to file'),
+    h('button', { class: 'btn ghost equal-btn', title: 'A link with the charts, their drawings and scripts inside it', onclick: () => { menu.classList.add('hidden'); shareLayout(); } }, 'Share as a link…'),
     h('button', { class: 'btn ghost equal-btn', title: 'Open a layout file exported from Baizak Charts', onclick: () => { menu.classList.add('hidden'); importLayoutFile(); } }, 'Import file…')));
   menu.append(...kids, syncBox, saved);
   menu.classList.remove('hidden');

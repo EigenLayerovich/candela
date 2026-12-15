@@ -1389,6 +1389,64 @@
       calc(bars, p, ext) { return { r: mapExt(bars, ext, (x) => x.v), $label: ext.source }; },
     },
     {
+      // Hyperliquid's positions are public: the largest accounts' real liquidation prices (js/whales.js)
+      id: 'whales', name: 'Whale positions (Hyperliquid)', short: 'Whales', overlay: true, ext: 'whales',
+      desc: 'The open positions of Hyperliquid\'s largest accounts on this coin, which are public. Each liquidation price is a bar at the right edge (long positions in red, short positions in green), longer for bigger positions, and the biggest are labelled. Small ticks mark entry prices. Refreshes every minute; the account list every 12 hours.',
+      inputs: [
+        { key: 'min', label: 'Smallest position', type: 'select', options: ['$10K', '$100K', '$500K', '$1M', '$5M'], def: '$100K' },
+        { key: 'labels', label: 'Label the biggest', type: 'int', def: 6, min: 0, max: 40 },
+        { key: 'entries', label: 'Entry prices', type: 'select', options: ['Show', 'Hide'], def: 'Show' },
+      ],
+      plots: [],
+      calc(bars, p, ext) {
+        const min = { '$10K': 1e4, '$100K': 1e5, '$500K': 5e5, '$1M': 1e6, '$5M': 5e6 }[p.min] || 1e5;
+        const list = (ext.series || []).filter((x) => x.value >= min);
+        const usd = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v / 1e3).toFixed(0) + 'K');
+        const L = list.filter((x) => x.side === 'long').reduce((a, x) => a + x.value, 0), Sh = list.filter((x) => x.side === 'short').reduce((a, x) => a + x.value, 0);
+        return { $whales: list, $label: `${ext.source}: ${list.length} position${list.length === 1 ? '' : 's'} · longs $${usd(L)} · shorts $${usd(Sh)}` };
+      },
+      paint(g) {
+        const list = g.out.$whales;
+        if (!list || !list.length) return;
+        const { ctx, right, top, height } = g, maxV = Math.max(...list.map((x) => x.value)), maxW = Math.min(170, right * 0.25);
+        const usd = (v) => (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v / 1e3).toFixed(0) + 'K');
+        const red = g.theme.down, green = g.theme.up;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, top, right, height); ctx.clip();
+        if (g.params.entries !== 'Hide') {
+          for (const x of list) {
+            if (!(x.entry > 0)) continue;
+            const y = g.yOf(x.entry);
+            if (y < top || y > top + height) continue;
+            ctx.fillStyle = x.side === 'long' ? green : red; ctx.globalAlpha = 0.6;
+            ctx.fillRect(right - 6, Math.round(y) - 1, 6, 2);
+          }
+          ctx.globalAlpha = 1;
+        }
+        const withLiq = list.filter((x) => x.liq > 0).sort((a, b) => b.value - a.value);
+        for (const x of withLiq) {
+          const y = g.yOf(x.liq);
+          if (y < top || y > top + height) continue;
+          const w = Math.max(4, maxW * Math.sqrt(x.value / maxV));
+          ctx.fillStyle = x.side === 'long' ? red : green; ctx.globalAlpha = 0.55;
+          ctx.fillRect(right - 8 - w, Math.round(y) - 1.5, w, 3);
+        }
+        ctx.globalAlpha = 1;
+        ctx.font = `600 10px ${g.font}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+        const used = [];
+        for (const x of withLiq.slice(0, Math.max(0, +g.params.labels || 0))) {
+          const y = Math.round(g.yOf(x.liq));
+          if (y < top + 6 || y > top + height - 6 || used.some((u) => Math.abs(u - y) < 13)) continue;
+          used.push(y);
+          const txt = `$${usd(x.value)} ${x.side}${x.lev ? ' ' + x.lev + '×' : ''} · liq ${g.fmt(x.liq)}`, w = ctx.measureText(txt).width + 8;
+          const x1 = right - 12 - maxW * Math.sqrt(x.value / maxV);
+          ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x1 - w, y - 7, w, 14);
+          ctx.fillStyle = x.side === 'long' ? red : green; ctx.fillText(txt, x1 - 4, y + 0.5);
+        }
+        ctx.restore();
+      },
+    },
+    {
       id: 'liqheat', name: 'Liquidation Heatmap (estimated)', short: 'Liq heatmap', overlay: true, ext: 'oi', underlay: true,
       desc: 'Where leveraged positions would be liquidated, estimated from open interest: each rise in open interest is spread over typical leverage above and below its price, and removed once the price trades through it. Brighter: more positions would be closed there.',
       inputs: [

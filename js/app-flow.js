@@ -87,8 +87,8 @@ function renderFlow() {
   const fs = (v, px) => (F.usd ? fmtVol(v * px) : v >= 1000 ? fmtVol(v) : (+v.toPrecision(4)).toString());
   // controls
   head.innerHTML = '';
-  for (const [k, l] of [...(flow.hasBook ? [['book', 'Book'], ['trades', 'Trades']] : []), ['liq', 'Liquidations']]) head.appendChild(h('button', { class: 'wl-tab' + (tab === k ? ' on' : ''), onclick: () => { F.tab = k; save(); renderFlow(); } }, l));
-  if (tab === 'book' && flow.mid) {
+  for (const [k, l] of [...(flow.hasBook ? [['book', 'Book'], ['dom', 'Ladder'], ['trades', 'Trades']] : []), ['liq', 'Liquidations']]) head.appendChild(h('button', { class: 'wl-tab' + (tab === k ? ' on' : ''), onclick: () => { F.tab = k; save(); renderFlow(); } }, l));
+  if ((tab === 'book' || tab === 'dom') && flow.mid) {
     const sel = h('select', { class: 'flow-sel', title: 'Price grouping', onchange: () => { F.group = +sel.value; save(); updateFlow(); } },
       flowGroups(flow.mid).map(([, , t], i) => h('option', { value: i, selected: i === F.group }, fmtTick(t))));
     head.appendChild(sel);
@@ -98,8 +98,16 @@ function renderFlow() {
       [1000, 10000, 50000, 100000, 500000, 1000000].map((v) => h('option', { value: v, selected: v === F.big }, '≥ $' + fmtVol(v))));
     head.appendChild(sel);
   }
+  if (tab === 'dom') {
+    // the quantity a click on the ladder buys or sells (paper trading)
+    const q = h('input', { class: 'dom-qty', type: 'number', min: 0, step: 'any', value: F.domQty || '', placeholder: 'Qty', title: 'Quantity for one-click paper orders on the ladder' });
+    q.addEventListener('change', () => { F.domQty = +q.value > 0 ? +q.value : null; save(); });
+    head.appendChild(q);
+  }
   if (tab !== 'liq') head.appendChild(h('button', { class: 'wl-tab' + (F.usd ? ' on' : ''), title: 'Sizes in dollars or in the coin', onclick: () => { F.usd = !F.usd; save(); renderFlow(); } }, F.usd ? '$' : flow.b.replace(/^[A-Z]+\./, '')));
+  if (tab === 'dom' && flow.ladder && flow.ladder.box === box && box.contains(flow.ladder.list) && updateLadder(fs, fp)) return;
   box.innerHTML = '';
+  flow.ladder = null;
   if (tab === 'liq') {
     // forced closes of leveraged positions: longs liquidated are forced sells (red), shorts forced buys (green)
     const now = Date.now(), hour = flow.liqs.filter((x) => now - x.t < 3600e3);
@@ -114,6 +122,7 @@ function renderFlow() {
     }
     return;
   }
+  if (tab === 'dom') { renderLadder(box, fs, fp); return; }
   if (tab === 'book') {
     const bk = flow.book;
     if (!bk) { box.appendChild(h('p', { class: 'muted flow-msg' }, flow.status === 'error' ? 'The order book is unavailable right now.' : 'Connecting…')); return; }
@@ -147,6 +156,83 @@ function renderFlow() {
   }
 }
 document.addEventListener('visibilitychange', () => updateFlow());
+
+// ---- the ladder (DOM): every price level around the price, the book's sizes on both sides, your paper
+// orders and position, and one-click paper orders: click Buy or Sell at a price (a limit order below the
+// price for buys, above for sells; a stop order on the other side). Click an order's × to cancel it.
+// The ladder stays put (so a click lands where you aimed) and recenters when the price nears its edge.
+const DOM_N = 14;
+function ladderTick() { const F = state.flow, g = flowGroups(flow.mid)[F.group] || flowGroups(flow.mid)[0]; return g[2] || Math.pow(10, Math.floor(Math.log10(flow.mid)) - 4); }
+function renderLadder(box, fs, fp) {
+  const bk = flow.book;
+  if (!bk || !flow.mid) { box.appendChild(h('p', { class: 'muted flow-msg' }, flow.status === 'error' ? 'The order book is unavailable right now.' : 'Connecting…')); return; }
+  const tick = ladderTick(), acc = paperAccFor(active), last = paperPrice(acc, active.symbol) ?? flow.mid, center = Math.round(last / tick);
+  box.appendChild(h('div', { class: 'dom-cols muted' }, h('span', {}, ''), h('span', {}, 'Bids'), h('span', {}, 'Price'), h('span', {}, 'Asks'), h('span', {}, '')));
+  const list = h('div', { class: 'dom-list' }), rows = new Map();
+  for (let r = center + DOM_N; r >= center - DOM_N; r--) {
+    const px = r * tick;
+    const R = {
+      el: h('div', { class: 'dom-row' }),
+      buy: h('button', { class: 'dom-buy', title: `Paper buy at ${fp(px)}`, onclick: () => ladderOrder('buy', px, fp) }, 'Buy'),
+      bid: h('span', { class: 'dom-bid' }), px: h('span', { class: 'dom-px' }, fp(px)), ask: h('span', { class: 'dom-ask' }),
+      sell: h('button', { class: 'dom-sell', title: `Paper sell at ${fp(px)}`, onclick: () => ladderOrder('sell', px, fp) }, 'Sell'),
+    };
+    R.el.append(R.buy, R.bid, R.px, R.ask, R.sell);
+    rows.set(r, R);
+    list.appendChild(R.el);
+  }
+  const foot = h('p', { class: 'muted flow-msg' });
+  box.append(list, foot);
+  flow.ladder = { box, list, rows, tick, center, foot, sym: active.symbol };
+  updateLadder(fs, fp);
+}
+// sizes, the last price, your orders and position, in place; false when the ladder must be rebuilt
+function updateLadder(fs, fp) {
+  const L = flow.ladder, bk = flow.book;
+  if (!bk || !flow.mid || L.sym !== active.symbol) return false;
+  const tick = ladderTick();
+  if (Math.abs(tick - L.tick) > tick * 1e-9) return false;
+  const acc = paperAccFor(active), sym = active.symbol, last = paperPrice(acc, sym) ?? flow.mid, cur = Math.round(last / tick);
+  if (Math.abs(cur - L.center) > DOM_N - 3) return false; // near the edge: recenter
+  const key = (px) => Math.round(px / tick);
+  const bids = new Map(), asks = new Map();
+  for (const [px, sz] of bk.bids) bids.set(key(px), (bids.get(key(px)) || 0) + sz);
+  for (const [px, sz] of bk.asks) asks.set(key(px), (asks.get(key(px)) || 0) + sz);
+  let mx = 1e-12;
+  for (const v of bids.values()) mx = Math.max(mx, v);
+  for (const v of asks.values()) mx = Math.max(mx, v);
+  const orders = acc.orders.filter((o) => o.sym === sym), pos = acc.positions[sym];
+  const side = (el, v, px) => { if (el._v === v) return; el._v = v; el.replaceChildren(...(v ? [h('i', { style: `width:${(v / mx) * 100}%` }), fs(v, px)] : [])); };
+  const tag = (btn, word, mine) => {
+    const sig = mine.map((o) => o.id + ':' + o.qty).join(',');
+    if (btn._sig === sig) return;
+    btn._sig = sig;
+    btn.replaceChildren(...(mine.length ? mine.map((o) => h('span', { class: 'dom-ord ' + o.side, title: `Your paper ${o.side} ${o.type} order (× cancels it)` }, fmtQty(o.qty), h('b', { onclick: (e) => { e.stopPropagation(); paperCancel(acc, o.id); renderFlow(); } }, '×'))) : [word]));
+  };
+  for (const [r, R] of L.rows) {
+    const px = r * tick;
+    side(R.bid, bids.get(r) || 0, px);
+    side(R.ask, asks.get(r) || 0, px);
+    R.el.classList.toggle('last', r === cur);
+    R.el.classList.toggle('avg', !!(pos && key(pos.avg) === r));
+    const mine = orders.filter((o) => key(o.price) === r);
+    tag(R.buy, 'Buy', mine.filter((o) => o.side === 'buy'));
+    tag(R.sell, 'Sell', mine.filter((o) => o.side === 'sell'));
+  }
+  L.foot.textContent = pos ? `Position ${pos.qty > 0 ? 'long' : 'short'} ${fmtQty(Math.abs(pos.qty))} at ${fp(pos.avg)}` : 'Click Buy or Sell at a price for a paper order (set the quantity at the top).';
+  return true;
+}
+function ladderOrder(side, px, fp) {
+  const F = state.flow, qty = F.domQty, acc = paperAccFor(active), sym = active.symbol, last = paperPrice(acc, sym) ?? flow.mid;
+  if (!(qty > 0)) { toast('Enter a quantity at the top of the ladder first (one-click paper orders).', 'warn', 3500); return; }
+  const type = side === 'buy' ? (px < last ? 'limit' : 'stop') : px > last ? 'limit' : 'stop';
+  try {
+    const res = PT.placeOrder(acc, { sym, side, type, qty, price: px }, last, acc.replay ? replayTime(acc) : Date.now());
+    if (res.filled) paperFilled(acc, [res.filled], false);
+    else { if (!acc.replay) save(); toast(`Paper ${side} ${type} ${fmtQty(qty)} ${bare(sym)} at ${fp(px)}`, 'info', 1800); paperWatchSyms(); paperRefresh(); }
+    renderFlow();
+  } catch (e) { toast(e.message, 'error'); }
+}
 
 function updateAcross() {
   const sec = $('#acrossSec');

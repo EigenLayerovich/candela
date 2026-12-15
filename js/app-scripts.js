@@ -248,6 +248,7 @@ function openScriptEditor(startId) {
   const saveBtn = h('button', { class: 'btn', title: 'Save (Ctrl+S)', onclick: () => doSave() }, 'Save');
   const addBtn = h('button', { class: 'btn primary', title: 'Add to the active chart (Ctrl+Enter)', onclick: () => addToChart() }, 'Add to chart');
   const delBtn = h('button', { class: 'btn ghost danger-text', onclick: () => doDelete() }, 'Delete');
+  const shareBtn = h('button', { class: 'btn ghost', title: 'Share this script as a link', onclick: () => { const sc = cur.id && scriptById(cur.id); if (sc) shareScript(sc); else toast('Save the script first', 'info'); } }, 'Share…');
 
   // ---- reference panel
   const R = CS.reference();
@@ -277,7 +278,7 @@ function openScriptEditor(startId) {
     h('div', { class: 'se-side' }, list),
     h('div', { class: 'se-main' }, h('div', { class: 'code-wrap' }, gutter, area), status),
     ref);
-  const m = openModal('Script editor', body, { cls: 'xwide', footer: [delBtn, h('span', { class: 'spacer' }), h('span', { class: 'muted se-hint' }, 'Ctrl+S saves · Ctrl+Enter adds to chart'), saveBtn, addBtn] });
+  const m = openModal('Script editor', body, { cls: 'xwide', footer: [delBtn, shareBtn, h('span', { class: 'spacer' }), h('span', { class: 'muted se-hint' }, 'Ctrl+S saves · Ctrl+Enter adds to chart'), saveBtn, addBtn] });
 
   // ---- editor state
   const savedCode = () => (cur.id ? (scriptById(cur.id) || {}).code : null);
@@ -387,6 +388,7 @@ function openScriptEditor(startId) {
     addBtn.disabled = !ok;
     addBtn.textContent = dirty ? 'Save & add to chart' : 'Add to chart';
     delBtn.hidden = !cur.id;
+    shareBtn.hidden = !cur.id;
     delBtn.textContent = deleteArmed ? 'Click again to delete' : 'Delete';
   }
 

@@ -229,12 +229,25 @@ using the real candles, so they behave the same whatever the chart type.
   minus sells) and volume are below it. On Binance and Binance Futures the last 30,000–60,000 trades are
   loaded, so recent candles have footprints at once; on Bybit and Hyperliquid, which only publish their
   latest trades, footprints fill in from when the chart is opened. Older candles show as plain candles.
-  Zoom in for the numbers; *Rows…* sets the row size (automatic follows the zoom).
+  Zoom in for the numbers; *Rows…* sets the row size (automatic follows the zoom). *Rows…* also chooses what
+  each row shows (sells × buys, delta, or a volume profile) and three markings: **stacked imbalances** (three
+  or more imbalanced rows in a row, shaded to the right, where price often reacts), **unfinished auctions** (an
+  orange marker where both sides traded at a candle's very top or bottom) and **untouched points of control**
+  (each candle's busiest price as a dashed line until price trades through it).
 - **TPO** (chart type, market profile): each session (a day for candles up to 1 hour, a week for 2–4 hours,
   a month for daily candles) as a profile. Every candle is a letter (A, B, C…) at each price row it traded,
   stacked from the session's start; the widest row is the point of control (orange), the brighter rows the
   value area (70% of the letters, adjustable), the blue bar the initial balance (the first two candles),
-  and arrows mark the open and the close. A 30-minute chart gives the classic profile.
+  and arrows mark the open and the close. A 30-minute chart gives the classic profile. **Single prints**
+  (rows only one period traded at) get a blue bar at the left, and *Rows…* → *Profiles* merges 2 to 20
+  sessions into one **composite** profile.
+
+**Whale positions (Hyperliquid)** (indicator, Derivatives): Hyperliquid is an on-chain exchange, so every
+account's positions are public. This reads the open positions of its 150 largest accounts on the chart's coin
+and draws each one's real liquidation price at the right edge (long positions red, short positions green,
+longer bars for bigger positions, the biggest labelled with size, leverage and price), with small ticks at
+their entry prices. It refreshes every minute (the list of accounts every 12 hours; with the desktop app the
+alert server keeps it).
 
 ## Drawing tools
 
@@ -281,6 +294,14 @@ Long/Short position, horizontal and vertical lines, arrow marks and anchored too
 cancels. Select a drawing to drag it or its points, change its color, width and dash, lock it, or delete it.
 Shortcuts: `Alt+T` trend line, `Alt+H` horizontal line, `Alt+J` horizontal ray, `Alt+V` vertical line,
 `Alt+C` crossline, `Alt+F` Fib retracement, `Alt+M` date and price range, `Alt+Shift+R` rectangle.
+
+**Groups in the object tree** (list button in the left toolbar): *+ Group* makes a group, the folder button
+on a drawing (or on a group) moves it into one, and groups can hold groups. A group hides, shows, locks or
+unlocks everything in it at once; deleting a group keeps its drawings.
+
+**Share as a link**: the layout menu's *Share as a link…* (charts, their drawings and scripts) and the script
+editor's *Share…* make a link with everything inside it, compressed: nothing is uploaded. It opens the web
+version, which asks before adding anything; in the apps, Help → *Open a shared link…* takes it too.
 
 ## Line style
 

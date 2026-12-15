@@ -35,6 +35,13 @@ highlighted from a size you pick) and the last minute's buy and sell volume. Cli
 place a paper order there. Where Binance Futures can't be reached for the full snapshot, the book shows
 the top 20 levels instead.
 
+- **Ladder** (the *Ladder* tab next to *Book*): every price level around the price with the book's bids and
+  asks, the last price highlighted, your paper position's average price outlined and your paper orders in
+  their rows. Set a quantity at the top, then click **Buy** or **Sell** at a price for a paper order at once
+  (a limit order below the price for buys and above it for sells, a stop order on the other side); × on an
+  order cancels it. The ladder stays put so your click lands where you aimed, and recenters when the price
+  nears its edge.
+
 ## Derivatives data and the Market window
 
 - **Open Interest**, **Funding Rate** and **Long/Short Ratio** indicators (Indicators → search "open
@@ -55,6 +62,13 @@ the top 20 levels instead.
     Click a row to open the coin. MEXC, HTX and KuCoin need the Windows app or `node server.js`.
   - *RSI heatmap*: RSI 14 of the top 40 coins on Binance (or your watchlist) on 15m, 1H, 4H or 1D, placed
     on a 0–100 scale with the overbought and oversold zones. Click a coin to open it.
+  - *News*: the latest headlines from CoinDesk, Cointelegraph and Decrypt, the ones about the chart's coin
+    first; click one to open it.
+  - *Calendar*: this week's economic events (ForexFactory's calendar) by day, in your time zone, with impact,
+    forecast and previous value; pick the currencies and the impact. *Remind me* sends a notification ten
+    minutes before (on your phone or in chat too, like alerts), and *on charts* puts high (and medium) impact
+    events as flags above every chart's time axis; hover a flag to see what it is. News and the calendar come
+    through the alert server (the desktop apps, or node server.js).
   - *Fear & Greed*: the Crypto Fear & Greed Index (alternative.me) today, compared with yesterday, last
     week, last month and a year ago, with its history.
   - *Screener*: every perpetual on Binance Futures, Bybit, OKX or Hyperliquid with price, 1h / 4h / 24h

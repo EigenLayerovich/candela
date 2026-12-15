@@ -830,7 +830,8 @@ function openShortcuts() {
 }
 
 // ---- layout files: the charts, their drawings and the scripts they use, to back up or move to another computer
-function exportLayoutFile() {
+// the layout on screen with its drawings and scripts (for a file or a shared link)
+function layoutData() {
   const n = LAYOUTS[state.layout].cells.length, charts = clone(state.charts.slice(0, n));
   const syms = [...new Set(charts.flatMap((c) => [c.symbol, ...(c.compares || []).map((x) => x.symbol)]))];
   const ids = new Set(charts.flatMap((c) => (c.indicators || []).filter((i) => i.type.startsWith('script:')).map((i) => i.type.slice(7))));
@@ -840,6 +841,10 @@ function exportLayoutFile() {
     drawings: Object.fromEntries(syms.filter((x) => (state.drawings[x] || []).length).map((x) => [x, clone(state.drawings[x])])),
     scripts: state.scripts.filter((x) => ids.has(x.id)).map(clone),
   };
+  return file;
+}
+function exportLayoutFile() {
+  const file = layoutData(), charts = file.charts;
   const a = document.createElement('a');
   a.download = `candela-layout_${charts.map((c) => bare(c.symbol)).slice(0, 3).join('-')}_${new Date().toISOString().slice(0, 10)}.json`.replace(/[^\w.-]+/g, '_');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 1)], { type: 'application/json' }));
@@ -854,6 +859,14 @@ function importLayoutFile() {
     if (!f) return;
     let L;
     try { L = JSON.parse(await f.text()); } catch (e) { toast('That file isn\'t a Baizak Charts layout (not JSON).', 'warn'); return; }
+    applyLayoutData(L, (f.name.replace(/\.json$/i, '') || 'Imported layout').slice(0, 60));
+  });
+  inp.click();
+}
+// a layout from a file or a shared link: scripts and drawings are added (never replacing yours), and the
+// layout is saved under `name` and opened
+function applyLayoutData(L, name) {
+  {
     if (!L || L.candela !== 'layout' || !LAYOUTS[L.layout] || !Array.isArray(L.charts) || !L.charts.length) { toast('That file isn\'t a Baizak Charts layout.', 'warn'); return; }
     const cleanChart = (c) => c && typeof c.symbol === 'string' && typeof c.tf === 'string' && MD.ensureTf(c.tf);
     if (!L.charts.every(cleanChart)) { toast('The layout file is damaged (a chart has no symbol or timeframe).', 'warn'); return; }
@@ -872,15 +885,13 @@ function importLayoutFile() {
       const add = list.filter((d) => d && typeof d.type === 'string' && Array.isArray(d.pts) && !ids.has(d.id));
       if (add.length) { state.drawings[sym] = [...mine, ...add]; replaced += add.length; }
     }
-    const name = (f.name.replace(/\.json$/i, '') || 'Imported layout').slice(0, 60);
     const entry = { name, layout: L.layout, charts: L.charts.slice(0, LAYOUTS[L.layout].cells.length), sync: L.sync || {}, sizes: L.sizes || null };
     const i = state.savedLayouts.findIndex((x) => x.name === name);
     if (i >= 0) state.savedLayouts[i] = entry; else state.savedLayouts.push(entry);
     save();
     openSavedLayout(entry);
     toast(`Imported "${name}" (also in Saved layouts)${replaced ? `, ${replaced} drawing${replaced === 1 ? '' : 's'}` : ''}${addedScripts ? `, ${addedScripts} script${addedScripts === 1 ? '' : 's'}` : ''}.`, 'info', 5000);
-  });
-  inp.click();
+  }
 }
 
 // Drawings belong to a symbol, so every chart showing that symbol shows the same drawings.
@@ -989,6 +1000,7 @@ function applyLayout(key) {
     } else if (cfg.symbol.startsWith('CSV:') && !csvData[cfg.symbol]) cfg.symbol = 'BTCUSDT';
     const slot = new Slot(cfg);
     slots.push(slot);
+    if (typeof syncChartEvents === "function" && srv.connected) setTimeout(syncChartEvents, 0); // calendar flags (app-news.js)
     slot.load(cfg.symbol, cfg.tf);
   }
   slots.forEach((s, i) => {

@@ -1,4 +1,13 @@
-## New in 1.49.0
+## New in 1.50.0
+
+- **Whale positions (Hyperliquid)**: a new indicator shows the open positions of Hyperliquid's 150 largest accounts on your coin. Each one's real liquidation price appears at the right edge of the chart, longs in red and shorts in green, with the biggest labelled.
+- **News and economic calendar**: new *News* and *Calendar* tabs in the Market window. *Remind me* sends a notification before an event, and important events can show as flags on your charts' time axis.
+- **Order-book ladder**: a *Ladder* tab next to the order book shows every price level with bids and asks, your paper orders and your position. One click places a paper order at any price.
+- **Deeper footprint and TPO**: footprints can show delta or a volume profile per row, and mark stacked imbalances, unfinished auctions and untouched points of control. TPO marks single prints and can merge several sessions into one composite profile.
+- **Groups in the object tree**: put drawings in groups (groups can hold groups), then hide, show or lock a whole group at once.
+- **Share as a link**: share a script, or a whole layout with its drawings and scripts, as a link. Everything travels inside the link, so nothing is uploaded.
+
+## In 1.49.0
 
 - **Seconds charts**: 1s, 5s, 15s and 30s (or your own, like 10s) on Binance pairs, live.
 - **Telegram alerts with a chart**: each alert comes with a picture of the chart and its level, plus two buttons. *Open chart* opens that chart, and *Stop alert* switches the alert off from your phone.

@@ -209,6 +209,8 @@ async function onServerConnected(d) {
     }
     srv.connected = true;
     srv.lost = false;
+    setTimeout(() => typeof syncChartEvents === 'function' && syncChartEvents(), 500); // calendar flags on the charts (app-news.js)
+    if (window.CandelaWhales) window.CandelaWhales.via = (coin) => srvApi('GET', '/api/hl/whales?coin=' + encodeURIComponent(coin)); // the server keeps the 40 MB leaderboard
     applyServerState(await srvApi('GET', '/api/state'));
     if (uploaded) toast(`${uploaded} alert${uploaded > 1 ? 's' : ''} moved to the alert server: they keep running with the browser closed.`, 'info', 6000);
     else if (wasLost) toast('Alert server is back. It runs your alerts again.', 'info', 3500);
@@ -240,6 +242,7 @@ function applyServerState(d) {
 
 function onServerLost() {
   srv.connected = false;
+  if (window.CandelaWhales) window.CandelaWhales.via = null;
   srv.lost = true;
   renderServerStatus();
   refreshAlerts();

@@ -17,6 +17,8 @@ The project's files, and the limits to know about.
 - `js/screener.js`: the screener and market matrix data; `js/flowrec.js`: trades and order books recorded for
   footprints and the liquidity heatmap
 - `js/data.js`: Binance REST/WebSocket, Twelve Data, demo feed, CSV parser
+- `js/whales.js`: large Hyperliquid positions; `js/news.js`: news headlines and the economic calendar;
+  `chartpng.js`: the chart pictures in Telegram alerts
 - `js/exchanges.js`: Bybit, OKX, Bitget, KuCoin, Gate.io, MEXC, HTX, Kraken, Coinbase, Bitfinex, Bitstamp, Binance and
   Bybit futures, and building missing timeframes
 - `server.js`: the alert server (also serves the app)
@@ -27,8 +29,8 @@ The project's files, and the limits to know about.
   `preload.js`, `sync.js` (cloud folder sync), `macupdate.js` (the Mac app replacing itself with an update), icons
 - `ios/`: the iPhone and iPad app (Xcode): `WebViewController.swift` (the page and what it can ask of the
   phone), `LocalScheme.swift` (serves the app, relays market data), `CloudSync.swift` (cloud folder sync)
-- `js/app-*.js`: the app shell, in 15 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
-  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, ai, boot): chart layouts and sync,
+- `js/app-*.js`: the app shell, in 16 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, ai, news, boot): chart layouts and sync,
   the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, backup and cloud
   sync, the phone layout
 

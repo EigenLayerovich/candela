@@ -242,6 +242,7 @@ function openHelpMenu(btn) {
   if ((window.candelaDesktop && window.candelaDesktop.version) || srv.appVersion) item('Check for updates', '', checkUpdatesNow);
   item('Backup and sync…', '', openBackupSync);
   item('Connect an AI assistant…', '', openAiConnector);
+  item('Open a shared link…', '', async () => { const t = await askText('Open a shared link', '', 'Paste a Baizak Charts share link'); if (t) openShared(t); });
   item('Report a problem…', '', openReport);
   const ver = h('div', { class: 'menu-label' }, 'Baizak Charts');
   menu.appendChild(h('div', { class: 'ctx-sep' }));

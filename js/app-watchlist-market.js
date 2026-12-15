@@ -751,9 +751,9 @@ function openMarket(tab) {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.k === k);
     const box = h('div', { class: 'mk-body' });
     body.replaceChildren(tabs, box);
-    ({ screener: marketScreener, matrix: marketMatrix, funding: marketFunding, rsi: marketRsi, fng: marketFng })[k](box);
+    ({ screener: marketScreener, matrix: marketMatrix, funding: marketFunding, rsi: marketRsi, fng: marketFng, news: marketNews, calendar: marketCalendar })[k](box);
   };
-  for (const [k, l] of [['screener', 'Screener'], ['matrix', 'Market matrix'], ['funding', 'Funding rates'], ['rsi', 'RSI heatmap'], ['fng', 'Fear & Greed']]) tabs.appendChild(h('button', { class: 'tab', 'data-k': k, onclick: () => show(k) }, l));
+  for (const [k, l] of [['screener', 'Screener'], ['matrix', 'Market matrix'], ['funding', 'Funding rates'], ['rsi', 'RSI heatmap'], ['fng', 'Fear & Greed'], ['news', 'News'], ['calendar', 'Calendar']]) tabs.appendChild(h('button', { class: 'tab', 'data-k': k, onclick: () => show(k) }, l));
   openModal('Market', body, { wide: true, cls: 'mk-modal' });
   show(state.marketTab);
 }

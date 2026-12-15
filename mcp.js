@@ -165,6 +165,43 @@ function createMcp(ctx) {
       },
     },
     {
+      name: 'whale_positions', title: 'Large Hyperliquid positions', annotations: RO,
+      description: 'Open positions of Hyperliquid\'s largest accounts on a coin (public on-chain data): side, size in dollars, entry price, liquidation price and leverage, biggest first. Shows where real liquidations sit.',
+      inputSchema: S({ coin: { type: 'string', description: 'Coin, e.g. BTC, ETH, SOL, HYPE' }, limit: { type: 'integer', description: 'Positions to return (default 20, max 100)' } }, ['coin']),
+      async run(a) {
+        const coin = String(a.coin || '').trim().replace(/USDT?$|USDC$|PERP$/i, '').toUpperCase();
+        if (!coin) fail('Give a coin, e.g. BTC');
+        let list;
+        try { list = await globalThis.CandelaWhales.forCoin(coin); } catch (e) { fail('Hyperliquid didn\'t answer: ' + e.message); }
+        const L = list.filter((x) => x.side === 'long'), Sh = list.filter((x) => x.side === 'short'), sum = (xs) => r6(xs.reduce((s2, x) => s2 + x.value, 0));
+        return text({ coin, accountsChecked: globalThis.CandelaWhales.TOP, longs: { count: L.length, value: sum(L) }, shorts: { count: Sh.length, value: sum(Sh) },
+          positions: list.slice(0, clampN(a.limit, 20, 100)).map((x) => ({ side: x.side, value: r6(x.value), size: r6(x.size), entry: r6(x.entry), liquidation: r6(x.liq), leverage: x.lev, unrealizedPnl: r6(x.upnl), account: x.addr.slice(0, 6) + '…' + x.addr.slice(-4) })) });
+      },
+    },
+    {
+      name: 'news', title: 'Crypto news', annotations: RO,
+      description: 'The latest crypto headlines (CoinDesk, Cointelegraph, Decrypt), the ones about a coin first, with links.',
+      inputSchema: S({ coin: { type: 'string', description: 'Coin to look for, e.g. BTC, ETH, SOL (optional)' } }),
+      async run(a) {
+        let n;
+        try { n = await globalThis.CandelaNews.news(String(a.coin || '').toUpperCase().replace(/USDT?$/, '')); } catch (e) { fail(e.message); }
+        const f = (x) => ({ time: iso(x.t), source: x.source, title: x.title, link: x.link });
+        return text({ coin: n.coin || null, aboutTheCoin: n.about.map(f), latest: n.latest.slice(0, 15).map(f) });
+      },
+    },
+    {
+      name: 'economic_calendar', title: 'Economic calendar', annotations: RO,
+      description: 'This week\'s economic events (central banks, inflation, jobs…): time (UTC), currency, impact, forecast and previous value.',
+      inputSchema: S({ impact: { type: 'string', enum: ['high', 'medium', 'all'], description: 'Smallest impact to include (default high)' }, currency: { type: 'string', description: 'Only one currency, e.g. USD' } }),
+      async run(a) {
+        let list;
+        try { list = await globalThis.CandelaNews.calendar(); } catch (e) { fail(e.message); }
+        const want = a.impact === 'all' ? null : a.impact === 'medium' ? ['High', 'Medium'] : ['High'];
+        list = list.filter((e) => (!want || want.includes(e.impact)) && (!a.currency || e.country === String(a.currency).toUpperCase()));
+        return text({ events: list.map((e) => ({ time: iso(e.t), currency: e.country, impact: e.impact, event: e.title, forecast: e.forecast || null, previous: e.previous || null, upcoming: e.t > Date.now() })) });
+      },
+    },
+    {
       name: 'list_alerts', title: 'Your alerts', annotations: { readOnlyHint: true },
       description: 'The alerts running in the Baizak Charts alert server (price, line, zone, indicator-condition and script-marker alerts), and the most recent alerts that fired.',
       inputSchema: S({}),

@@ -347,3 +347,60 @@ async function renderSyncDialog() {
 }
 document.getElementById('syncBtn')?.addEventListener('click', openBackupSync);
 renderSyncBtn();
+
+// ------------------------------------------------------------------ sharing by link
+// A script or a whole layout (charts, drawings, scripts) travels inside the link itself, compressed, after
+// the #: nothing is uploaded anywhere. The link opens the web version, which asks before adding anything;
+// in the apps, Help → Open a shared link… takes it too.
+const SHARE_WEB = 'https://eigenlayerovich.github.io/candela/';
+const b64url = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+async function packShare(obj) {
+  const stream = new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return b64url(await new Response(stream).arrayBuffer());
+}
+async function unpackShare(s) {
+  const stream = new Blob([unb64url(s)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(stream).text());
+}
+async function shareLinkDialog(kind, payload, what) {
+  let link;
+  try { link = SHARE_WEB + '#share=' + (await packShare({ app: 'baizak', kind, v: 1, ...payload })); } catch (e) { toast('Couldn\'t make the link: ' + e.message, 'error'); return; }
+  const inp = h('input', { class: 'share-link', value: link, readonly: true, onfocus: (e) => e.target.select() });
+  const copy = h('button', { class: 'btn primary', onclick: async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Copied'; } catch (e) { inp.select(); toast('Press Ctrl+C to copy', 'info'); } } }, 'Copy link');
+  openModal('Share ' + what, h('div', { class: 'form' },
+    h('p', {}, `Anyone with this link can add ${what} to their Baizak Charts. Everything is inside the link itself (${Math.round(link.length / 1024 * 10) / 10} KB): nothing is uploaded.`),
+    inp, link.length > 30000 ? h('p', { class: 'warn-text' }, 'This link is long: some chat apps may cut it. A layout file (Layout menu → Export to file) always works.') : ''), { footer: [h('span', { class: 'spacer' }), copy] });
+  setTimeout(() => inp.select(), 50);
+}
+function shareScript(sc) { if (sc) shareLinkDialog('script', { script: { name: sc.name || 'Script', code: sc.code } }, `the script "${sc.name || 'Script'}"`); }
+function shareLayout() { shareLinkDialog('layout', { layout: layoutData() }, 'this layout'); }
+async function openShared(text) {
+  const m = /#share=([A-Za-z0-9_-]+)/.exec(String(text || ''));
+  if (!m) { toast('That isn\'t a Baizak Charts share link.', 'warn'); return; }
+  let d;
+  try { d = await unpackShare(m[1]); } catch (e) { toast('The share link is damaged or cut short.', 'warn'); return; }
+  if (!d || d.app !== 'baizak') { toast('That isn\'t a Baizak Charts share link.', 'warn'); return; }
+  if (d.kind === 'script' && d.script && typeof d.script.code === 'string') {
+    const name = String(d.script.name || 'Shared script').slice(0, 80);
+    if (!(await askConfirm('Add a shared script?', `Add the script "${name}" to My scripts? You can look at its code in the script editor before adding it to a chart. Scripts run only inside Baizak Charts' own interpreter.`, 'Add script'))) return;
+    const sc = { id: uid(), name, code: d.script.code.slice(0, 200000) };
+    state.scripts.push(sc); compileSaved(sc); pushScriptToServer(sc); save();
+    openScriptEditor(sc.id);
+    return;
+  }
+  if (d.kind === 'layout' && d.layout) {
+    const L = d.layout, n = Array.isArray(L.charts) ? L.charts.length : 0;
+    const syms = [...new Set((L.charts || []).map((c) => c && bare(c.symbol)))].slice(0, 6).join(', ');
+    if (!(await askConfirm('Open a shared layout?', `${n} chart${n === 1 ? '' : 's'} (${syms})${Object.keys(L.drawings || {}).length ? ', with drawings' : ''}${(L.scripts || []).length ? `, ${L.scripts.length} script${L.scripts.length === 1 ? '' : 's'}` : ''}. It's added to Saved layouts and opened; your own drawings and scripts stay as they are.`, 'Open layout'))) return;
+    applyLayoutData(L, 'Shared layout ' + new Date().toLocaleDateString());
+    return;
+  }
+  toast('This share link is from a newer version of Baizak Charts.', 'warn');
+}
+// a share link opened in the browser
+if (/^#share=/.test(location.hash)) {
+  const link = location.href;
+  history.replaceState(null, '', location.pathname + location.search);
+  setTimeout(() => openShared(link), 1500);
+}

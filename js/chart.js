@@ -696,10 +696,10 @@
           const src = this.tfSources[tf];
           ind.out = {};
           ind.error = src && src.error ? src.error : null;
-          if (src && src.bars && src.bars.length) ind.out = mapToBars(this.bars, src.bars, ind.def.calc(src.bars, ind.params) || {});
+          if (src && src.bars && src.bars.length) ind.out = mapToBars(this.bars, src.bars, ind.def.calc(src.bars, ind.params, ind.def.pine ? { symbol: this.symbol } : undefined) || {});
           return;
         }
-        ind.out = ind.def.calc(this.bars, ind.params) || {};
+        ind.out = ind.def.calc(this.bars, ind.params, ind.def.pine ? { symbol: this.symbol, interval: this.isBrick ? undefined : this.interval, mintick: this.decimals != null ? 10 ** -this.decimals : undefined, live: !!this.live } : undefined) || {};
         ind.error = null;
       } catch (e) {
         ind.out = {};
@@ -1737,6 +1737,7 @@
       for (const pl of def.plots) {
         const arr = out[pl.key];
         if (!arr) continue;
+        if (pl.hidden) continue; // (still in the legend, alerts and fills)
         const color = this.plotColor(ind, pl), style = pl.style || 'line';
         // per-bar colors: palette indexes (built-ins) or color strings (scripts); a color picked in settings wins
         const idx = out[pl.key + '$i'], cols = !ind.colors[pl.key] && out[pl.key + '$c'];

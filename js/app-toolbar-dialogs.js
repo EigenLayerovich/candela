@@ -241,6 +241,7 @@ function openHelpMenu(btn) {
   item("What's new", '', () => openLink(REPO + '/releases'));
   if ((window.candelaDesktop && window.candelaDesktop.version) || srv.appVersion) item('Check for updates', '', checkUpdatesNow);
   item('Backup and sync…', '', openBackupSync);
+  item('Connect an AI assistant…', '', openAiConnector);
   item('Report a problem…', '', openReport);
   const ver = h('div', { class: 'menu-label' }, 'Baizak Charts');
   menu.appendChild(h('div', { class: 'ctx-sep' }));

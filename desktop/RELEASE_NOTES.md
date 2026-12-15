@@ -1,4 +1,9 @@
-## New in 1.47.0
+## New in 1.48.0
+
+- **Pine Script runs here**: paste a TradingView Pine Script (v4, v5 or v6) into the script editor and it works as-is. That covers inputs, plots, fills, shapes, labels, lines, boxes, tables, your own functions and types, arrays, higher-timeframe request.security, and alerts on alertcondition and plotshape. Strategies run in the Strategy Tester. The editor says if a line uses something that isn't supported yet.
+- **Connect an AI assistant**: Help → *Connect an AI assistant…* lets Claude Desktop, Claude Code or another MCP app work with Baizak Charts. It can read prices, run indicators and Pine scripts, backtest, use the screener, change your watchlists, charts and drawings, look at your charts, and create alerts. It can't trade.
+
+## In 1.47.0
 
 - **New look, closer to the charting apps you know**: the app now uses your system's own interface font (Trebuchet MS on Windows, San Francisco on Mac and iPhone). It also has lighter text, a slimmer top bar, larger drawing-tool icons, denser watchlist rows, and teal/red candles on the dark themes.
 - **Thousands separators**: the price axis, price labels and chart legend show 1,386.47 instead of 1386.47. The price axis widens by itself for long prices.

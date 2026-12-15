@@ -416,6 +416,8 @@ html.phone .side-resize { display: none; }
 .se-status { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 12px; min-height: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
 .se-status.ok b { color: var(--up); }
 .se-status.err { color: var(--down); background: rgba(247, 82, 95, 0.07); }
+.se-warn { flex-basis: 100%; color: var(--warn); font-size: 11.5px; margin-top: 2px; }
+.ref-note { margin: 4px 0 8px; font-size: 12px; line-height: 1.45; }
 .linklike { border: 0; background: none; padding: 0; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
 .se-ref { border-left: 1px solid var(--border); overflow-y: auto; padding: 4px 0 12px; font-size: 12px; }
 .se-ref-head { font-weight: 700; padding: 10px 14px 6px; }
@@ -1060,3 +1062,11 @@ html.phone .scr-al { flex-direction: column; }
 .theme-card svg { width: 100%; height: auto; display: block; border-radius: 5px; }
 .theme-card:hover { color: var(--text); border-color: var(--muted); }
 .theme-card.on { border-color: var(--accent); color: var(--text); box-shadow: 0 0 0 1px var(--accent); }
+/* AI connector dialog */
+.ai-conn h3 { margin: 16px 0 6px; font-size: 13px; }
+.ai-conn p { margin: 0 0 8px; line-height: 1.45; }
+.ai-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.ai-codewrap { position: relative; }
+.ai-code { margin: 0; padding: 10px 12px; padding-right: 64px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-all; max-height: 240px; overflow: auto; }
+.ai-codewrap .btn { position: absolute; top: 6px; right: 6px; height: 26px; padding: 0 10px; font-size: 12px; }
+.warn-text { color: var(--warn); }

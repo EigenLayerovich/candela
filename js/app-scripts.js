@@ -15,6 +15,46 @@ plot basis "Average" color blue width 2
 
 const EXAMPLES = [
   {
+    title: 'Pine Script: Supertrend', desc: 'TradingView Pine Script runs as-is: paste any indicator or strategy',
+    code: `//@version=5
+// Pine Script® from TradingView runs here as-is: paste a script and press Add to chart.
+indicator("Supertrend", overlay = true)
+atrPeriod = input.int(10, "ATR Length", minval = 1)
+factor = input.float(3.0, "Factor", minval = 0.01, step = 0.01)
+[supertrend, direction] = ta.supertrend(factor, atrPeriod)
+supertrend := barstate.isfirst ? na : supertrend
+upTrend = plot(direction < 0 ? supertrend : na, "Up Trend", color = color.green, style = plot.style_linebr)
+downTrend = plot(direction < 0 ? na : supertrend, "Down Trend", color = color.red, style = plot.style_linebr)
+bodyMiddle = plot(barstate.isfirst ? na : (open + close) / 2, "Body Middle", display = display.none)
+fill(bodyMiddle, upTrend, color.new(color.green, 90))
+fill(bodyMiddle, downTrend, color.new(color.red, 90))
+plotshape(direction < 0 and direction[1] > 0 ? supertrend : na, "Buy", shape.labelup, location.absolute, color.green, text = "Buy", textcolor = color.white)
+plotshape(direction > 0 and direction[1] < 0 ? supertrend : na, "Sell", shape.labeldown, location.absolute, color.red, text = "Sell", textcolor = color.white)
+alertcondition(direction[1] > direction, "Downtrend to uptrend")
+alertcondition(direction[1] < direction, "Uptrend to downtrend")
+`,
+  },
+  {
+    title: 'Pine Script: strategy', desc: 'A Pine strategy with stop loss and take profit, backtested in the Strategy Tester',
+    code: `//@version=5
+strategy("MA cross with exits", overlay = true, initial_capital = 10000, default_qty_type = strategy.percent_of_equity, default_qty_value = 100, commission_type = strategy.commission.percent, commission_value = 0.1)
+fastLen = input.int(10, "Fast MA", minval = 1)
+slowLen = input.int(30, "Slow MA", minval = 2)
+stopPct = input.float(3.0, "Stop loss %", step = 0.5) / 100
+takePct = input.float(6.0, "Take profit %", step = 0.5) / 100
+fast = ta.sma(close, fastLen)
+slow = ta.sma(close, slowLen)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.close("Long")
+if strategy.position_size > 0
+    strategy.exit("Exit", "Long", stop = strategy.position_avg_price * (1 - stopPct), limit = strategy.position_avg_price * (1 + takePct))
+plot(fast, "Fast", color.blue)
+plot(slow, "Slow", color.orange)
+`,
+  },
+  {
     title: 'Strategy: EMA cross', desc: 'Backtest: buy when the fast EMA crosses above the slow one, with a stop loss',
     code: `// A strategy: Baizak Charts buys and sells on these signals and shows the result in the
 // Strategy Tester (button "Strategy" at the top). Orders fill at the next candle's open.
@@ -223,6 +263,7 @@ function openScriptEditor(startId) {
   };
   const ref = h('div', { class: 'se-ref' },
     h('div', { class: 'se-ref-head' }, 'Reference'),
+    section('Pine Script (TradingView)', [h('p', { class: 'muted ref-note' }, 'Paste a TradingView Pine Script (v4, v5 or v6) and it runs as-is: inputs, plots, fills, shapes, labels, lines, boxes, tables, user functions and types, arrays and maps, request.security on this symbol\'s higher timeframes, alertcondition, and strategies in the Strategy Tester. Not yet: libraries (import), other symbols in request.security, lower timeframes, matrices and trailing stops. Pine Script is a trademark of TradingView, Inc.')], false),
     section('Statements', R.statements.map(([c, d]) => refRow(c, d)), true),
     section('Operators', R.operators.map(([c, d]) => refRow(c, d))),
     section('Built-in values', R.series.map(([c, d]) => refRow(c, d))),
@@ -304,10 +345,10 @@ function openScriptEditor(startId) {
       const def = CS.compile(ta.value, cur.id || 'draft');
       const testBars = active && active.chart.raw.length ? active.chart.raw : MD.demoBars('1h', 500);
       const t0 = performance.now();
-      def.calc(testBars, IND.defaults(def));
+      const ran = def.calc(testBars, IND.defaults(def), def.pine && active ? { symbol: active.symbol, interval: active.chart.rawInterval } : undefined) || {};
       const ms = performance.now() - t0;
       result = { ok: true, def };
-      const where = def.overlay ? 'on the price chart' : 'in its own pane';
+      const where = (def.pine ? 'Pine Script · ' : '') + (def.overlay ? 'on the price chart' : 'in its own pane');
       const what = [
         def.plots.filter((p) => p.style !== 'mark').length && `${def.plots.filter((p) => p.style !== 'mark').length} plot${def.plots.filter((p) => p.style !== 'mark').length > 1 ? 's' : ''}`,
         def.plots.filter((p) => p.style === 'mark').length && `${def.plots.filter((p) => p.style === 'mark').length} marker type${def.plots.filter((p) => p.style === 'mark').length > 1 ? 's' : ''}`,
@@ -315,6 +356,14 @@ function openScriptEditor(startId) {
       ].filter(Boolean).join(', ');
       status.className = 'se-status ok';
       status.append(h('b', {}, '✓ Ready'), ` ${def.name} · ${where}${what ? ' · ' + what : ''} · ran on ${testBars.length} bars in ${ms < 1 ? '<1' : Math.round(ms)} ms`);
+      // Pine features that are ignored or only approximated: say so, with the line
+      const notes = (def.warnings || []).concat(((ran.$pine || {}).warns || []).map((msg) => ({ msg })));
+      for (const w of notes) {
+        const row = h('div', { class: 'se-warn' }, '⚠ ');
+        if (w.line) row.append(h('button', { class: 'linklike', onclick: () => goTo(w.line, 1) }, `Line ${w.line}`), ': ');
+        row.append(w.msg);
+        status.append(row);
+      }
     } catch (e) {
       const line = e.line || 1, col = e.col || 1;
       result = { ok: false, error: e };

@@ -156,7 +156,8 @@ async function probeServer() {
 
 function openServerEvents() {
   if (srv.es) srv.es.close();
-  const es = (srv.es = new EventSource('/api/events' + (srv.token ? '?token=' + encodeURIComponent(srv.token) : '')));
+  const es = (srv.es = new EventSource('/api/events?cid=' + AI_CID + (srv.token ? '&token=' + encodeURIComponent(srv.token) : '')));
+  es.addEventListener('mcp', (e) => handleAiRequest(JSON.parse(e.data))); // the AI connector (app-ai.js)
   es.addEventListener('state', (e) => {
     const d = JSON.parse(e.data);
     if (!srv.connected) onServerConnected(d); else applyServerState(d);

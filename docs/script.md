@@ -48,6 +48,37 @@ change roc sum cum crossover crossunder cross rising falling barssince valuewhen
 log log10 exp floor ceil sign round pow min max avg clamp rgba rgb fade`. The editor's reference panel
 documents each one.
 
+## Pine Script (TradingView scripts)
+
+Paste a TradingView Pine Script® into the script editor (Scripts in the top bar, *+ New script*) and it runs
+as-is: Baizak Charts has its own Pine engine. Versions 4, 5 and 6 work. Two examples are in the editor's list.
+
+- **What runs**: `indicator()`, `strategy()` and v4's `study()`; every `input.*` (they get a normal settings
+  dialog: numbers, on/off, lists, sources, colors, timeframes, text); `plot` (lines, step lines, histograms,
+  columns, circles, areas, per-bar colors, offsets), `hline`, `fill`, `bgcolor`, `plotshape`, `plotchar`,
+  `plotarrow`, `plotcandle`, `plotbar`; `label`, `line`, `box`, `linefill` and `table` drawings; `var` and
+  `varip`, `if`/`else`, `switch`, `for`, `for … in`, `while`, your own functions, `method`s and types
+  (`type`), tuples; arrays and maps; about 170 built-ins: the `ta.*` indicators (sma, ema, rma, rsi, macd, bb,
+  atr, supertrend, sar, dmi, stoch, pivots, vwap, valuewhen, barssince…), `math.*`, `str.*`, `color.*`,
+  `timeframe.*`, `syminfo.*`, `barstate.*`, time functions and sessions.
+- **request.security** works for this chart's symbol on a higher timeframe (a daily average on a 1H chart),
+  with Pine's usual lookahead and gaps rules.
+- **Alerts**: every `plotshape`, `plotchar`, `alertcondition` and `alert()` can be an alert (the bell on the
+  script's legend row), also on the alert server with the browser closed.
+- **Strategies** run in the Strategy Tester: `strategy.entry`, `strategy.close`, `strategy.close_all`,
+  `strategy.order`, and `strategy.exit` with stop and limit prices or profit and loss in ticks, plus
+  `strategy.position_size`, `position_avg_price`, `equity`, `netprofit` and the trade counts. Orders fill at
+  the next candle's open, like the Strategy Tester's own rules. The order size is a percentage of equity
+  (`default_qty_type=strategy.percent_of_equity`); other sizes use 100%, which you can change in Properties.
+- **Not yet**: libraries (`import`), `request.security` for other symbols or lower timeframes, matrices,
+  `polyline`, `chart.point`, trailing stops in `strategy.exit`, pyramiding. `barcolor` is ignored. The editor
+  says which line uses something that isn't supported, or what was ignored.
+- `ta.*` functions called only on some candles (inside an `if`, or only on the last candle) are worked out
+  from the full price history, so a table showing `ta.rsi(close, 14)` on the last candle shows the RSI.
+
+Pine Script is a trademark of TradingView, Inc. Baizak Charts' engine is its own, written from the public
+language reference.
+
 ## Adding a built-in indicator in JavaScript
 
 Indicators live in `js/indicators.js` as plain objects. Add one to `DEFS`:

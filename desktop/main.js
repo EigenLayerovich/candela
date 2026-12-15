@@ -121,6 +121,12 @@ async function boot() {
   ipcMain.on('candela:update-auto', (e) => { e.returnValue = autoOn(); });
   ipcMain.handle('candela:update-start', (_e, version) => startUpdate(version));
   ipcMain.handle('candela:update-state', () => update);
+  // the AI connector bridge for Claude Desktop: this app's own binary runs desktop/mcp-stdio.js as Node
+  ipcMain.handle('candela:mcp-bridge', () => ({
+    exec: process.platform === 'darwin' && macBundle() ? path.join(macBundle(), 'Contents', 'MacOS', path.basename(process.execPath)) : process.execPath,
+    script: app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked', 'desktop', 'mcp-stdio.js') : path.join(__dirname, 'mcp-stdio.js'),
+    portable: !!process.env.PORTABLE_EXECUTABLE_DIR, platform: process.platform,
+  }));
   // for "Report a problem": the system, and the end of the update log (no keys or tokens are ever written there)
   ipcMain.handle('candela:diagnostics', () => {
     let log = '';

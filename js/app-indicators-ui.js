@@ -196,8 +196,14 @@ function openIndicatorSettings(slot, id) {
   for (const inp of def.inputs) {
     let ctl;
     if (inp.type === 'source' || inp.type === 'select') {
-      ctl = h('select', {}, (inp.type === 'source' ? IND.SOURCES : inp.options).map((o) => h('option', { value: o, selected: params[inp.key] === o }, o)));
+      ctl = h('select', {}, (inp.type === 'source' ? IND.SOURCES : inp.options).map((o) => h('option', { value: o, selected: params[inp.key] === o }, o === '' ? 'Chart' : o)));
       ctl.addEventListener('change', () => { params[inp.key] = ctl.value; apply(); });
+    } else if (inp.type === 'text') { // Pine Script text inputs (sessions, symbols, dates)
+      ctl = h('input', { type: 'text', value: params[inp.key] ?? '' });
+      ctl.addEventListener('change', () => { params[inp.key] = ctl.value; apply(); });
+    } else if (inp.type === 'color') { // Pine Script input.color
+      ctl = h('input', { type: 'color', value: toHex(params[inp.key] || inp.def || '#2962FF') });
+      ctl.addEventListener('input', () => { params[inp.key] = ctl.value; apply(); });
     } else {
       ctl = h('input', { type: 'number', value: params[inp.key], min: inp.min, max: inp.max, step: inp.step || (inp.type === 'int' ? 1 : 'any') });
       ctl.addEventListener('input', () => {

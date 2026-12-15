@@ -597,6 +597,9 @@
 
   // ------------------------------------------------------------------ compile to an indicator definition
   function compile(code, scriptId = 'draft') {
+    // TradingView Pine Script runs in its own engine (js/pine*.js)
+    const PS = (typeof window !== 'undefined' ? window : globalThis).PineScript;
+    if (PS && PS.compile && PS.isPine(code)) return PS.compile(code, scriptId);
     const stmts = parse(code);
     check(stmts);
     const meta = { name: 'Custom script', short: null, overlay: false, pane: false };
@@ -739,6 +742,8 @@
   // ------------------------------------------------------------------ editor support
   // Token classes for syntax highlighting (never throws).
   function highlight(code) {
+    const PS = (typeof window !== 'undefined' ? window : globalThis).PineScript;
+    if (PS && PS.highlight && PS.isPine(code)) return PS.highlight(code);
     const toks = lex(code, true);
     let html = '', pos = 0;
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

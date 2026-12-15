@@ -8,6 +8,8 @@ The project's files, and the limits to know about.
 - `js/drawings.js`: the drawing tools (each tool's points and how it's drawn; also used for selecting them)
 - `js/indicators.js`: indicator math + definitions
 - `js/script.js`: Baizak Script: lexer, parser, checker, interpreter, built-in functions
+- `js/pine.js`, `js/pine-lib.js`, `js/pine-run.js`: the Pine Script engine (parser; the ta/math/str/array/drawing
+  library; compiler, per-candle runtime, strategy orders and drawing of labels, lines, boxes and tables)
 - `js/alerts-core.js`: alert rules shared by the browser and the server
 - `js/backtest.js`: the Strategy Tester's backtest engine
 - `js/paper.js`: paper trading: accounts, orders, fills, P&L
@@ -19,12 +21,14 @@ The project's files, and the limits to know about.
   Bybit futures, and building missing timeframes
 - `server.js`: the alert server (also serves the app)
 - `ibkr.js`: the server's connection to IB Gateway (Interactive Brokers); `js/ibkr.js` is the app's side
+- `mcp.js`: the AI connector (an MCP server inside the alert server); `desktop/mcp-stdio.js` bridges it for
+  Claude Desktop, and `js/app-ai.js` answers its requests about watchlists, charts and drawings in the app
 - `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
   `preload.js`, `sync.js` (cloud folder sync), `macupdate.js` (the Mac app replacing itself with an update), icons
 - `ios/`: the iPhone and iPad app (Xcode): `WebViewController.swift` (the page and what it can ask of the
   phone), `LocalScheme.swift` (serves the app, relays market data), `CloudSync.swift` (cloud folder sync)
-- `js/app-*.js`: the app shell, in 14 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
-  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, boot): chart layouts and sync,
+- `js/app-*.js`: the app shell, in 15 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+  indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, ai, boot): chart layouts and sync,
   the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, backup and cloud
   sync, the phone layout
 

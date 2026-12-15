@@ -495,6 +495,7 @@ class Slot {
     }
     if (gen !== this.gen) return;
     c.title = this.title();
+    c.symbol = sym; // scripts read it (Pine's syminfo.ticker)
     c.watermark = `${bare(sym)}, ${sym.startsWith('CSV:') ? 'CSV' : tfName(tf)}`;
     c.countdown = !isStock(sym) && !isIB(sym) && !/M$/.test(tf); // stock bars don't close on the clock (sessions, closed markets)
     c.compact = isCap(sym) && !/\.D$/.test(sym); // trillions as 3.215T

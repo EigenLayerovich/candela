@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('candelaDesktop', {
     onChange: (cb) => { ipcRenderer.on('candela:update', (_e, u) => cb(u)); },
   },
   diagnostics: () => ipcRenderer.invoke('candela:diagnostics'), // for "Report a problem"
+  mcpBridge: () => ipcRenderer.invoke('candela:mcp-bridge'), // how Claude Desktop starts the AI connector bridge
   copyImage: (dataUrl) => ipcRenderer.invoke('candela:copy-image', String(dataUrl)), // resolves true when copied
   // cloud folder sync: your setup in a folder iCloud Drive, OneDrive, Dropbox or Google Drive copies around
   sync: {

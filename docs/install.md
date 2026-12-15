@@ -178,6 +178,28 @@ the last restore** brings back what you had before. Not included: your Twelve Da
 notification setup (Telegram, phone) and cached candles, so set those up once on each device. Alerts run on
 every computer whose app is open, so with both computers on you get each alert twice.
 
+## AI assistants (Claude and other MCP apps)
+
+Baizak Charts can work with an AI assistant you use: Claude Desktop, Claude Code, Cursor, or another app that
+supports MCP (Model Context Protocol). The assistant can read prices and candles, calculate indicators and run
+Pine Script or Baizak Script on any symbol and timeframe (with backtest results for strategies), scan the
+futures screener, read and change your watchlists, charts, indicators and drawings, look at a picture of your
+charts, and create, list and delete alerts. It can't trade: there are no order tools.
+
+1. In the Windows or Mac app (or `node server.js`): Help → **Connect an AI assistant…** → *Turn on*.
+2. Copy the setup for your app from that dialog:
+   - **Claude Desktop**: Settings → Developer → Edit Config, and paste the `baizak-charts` entry under
+     `mcpServers`, then quit and reopen Claude. It starts a small bridge with Baizak Charts' own program, so
+     you don't need to install anything else. Use the installed app, not the portable one.
+   - **Claude Code**: run the `claude mcp add …` command shown.
+   - **Other apps**: the address (`http://127.0.0.1:47821/mcp`) and the `Authorization` header shown.
+3. Keep Baizak Charts running (the window can stay hidden in the tray or menu bar), and ask away: "add ETH to my
+   watchlist under Majors", "what's the 4H RSI of SOL?", "backtest this Pine strategy on BTC daily", "draw the
+   last week's range on my chart", "alert me when BTC crosses 100,000".
+
+The connector is off until you turn it on, answers only programs on your computer that have its token (never
+web pages), and *New token* locks out the old one.
+
 ## Updates
 
 The Windows and Mac apps **update themselves**. A minute after they start, and then every 4 hours, they

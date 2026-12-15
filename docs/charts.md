@@ -28,7 +28,7 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   the first bar on screen), step line, high-low, volume candles (wider candles for more volume), and
   **Renko, Kagi, Point & Figure, Line break and Range bars** (see below)
 - **Custom indicators** with Baizak Script, a small language with an editor, examples and reference
-  (see below).
+  (see below), or **TradingView Pine Script** pasted as-is (see the Baizak Script page).
 - **Indicators (124)**, all free:
   - *Moving averages and overlays*: SMA, EMA, WMA, Hull, DEMA, TEMA, VWMA, ALMA, SMMA, KAMA, Least Squares,
     McGinley Dynamic, MA Ribbon, MA Cross, Envelopes, Bollinger Bands, Keltner, Donchian, VWAP, Supertrend,

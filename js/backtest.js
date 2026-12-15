@@ -59,7 +59,13 @@
         if (pending.enter && !pos) open(pending.enter, i, b.o);
         pending = null;
       }
-      // 2. stop loss / take profit inside this candle
+      // 2. stop loss / take profit inside this candle. Price levels a script set at the last close (Pine's
+      //    strategy.exit: $stop / $limit) replace the percentage ones for this candle.
+      if (pos && i > 0) {
+        const ps = sig.$stop && sig.$stop[i - 1], pl = sig.$limit && sig.$limit[i - 1];
+        if (ps === ps && ps != null && ps > 0) pos.stopPrice = ps;
+        if (pl === pl && pl != null && pl > 0) pos.targetPrice = pl;
+      }
       if (pos) {
         pos.peak = Math.max(pos.peak, b.h);
         pos.trough = Math.min(pos.trough, b.l);

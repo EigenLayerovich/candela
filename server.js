@@ -43,7 +43,7 @@ const events = new EventEmitter(); // 'fired' (event) — the desktop app shows 
 
 // ---------------------------------------------------------------------- shared app code
 globalThis.window = globalThis;
-for (const f of ['indicators.js', 'script.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js', 'screener.js']) require(path.join(ROOT, 'js', f));
+for (const f of ['indicators.js', 'script.js', 'pine.js', 'pine-lib.js', 'pine-run.js', 'backtest.js', 'alerts-core.js', 'data.js', 'exchanges.js', 'cryptocap.js', 'screener.js']) require(path.join(ROOT, 'js', f));
 const IND = globalThis.Indicators, CS = globalThis.CandelaScript, AL = globalThis.CandelaAlerts, MD = globalThis.MarketData;
 // Interactive Brokers through IB Gateway on this computer (off until turned on in the app)
 const IBK = require(path.join(ROOT, 'ibkr.js'));
@@ -53,7 +53,7 @@ MD.ibQuote = (sym) => IBK.quote(sym);
 const log = (...a) => console.log(new Date().toISOString().replace('T', ' ').slice(0, 19), ...a);
 
 // ---------------------------------------------------------------------- storage
-const DEFAULT_SETTINGS = { ntfy: { server: 'https://ntfy.sh', topic: '' }, telegram: { token: '', chatId: '' }, webhook: { url: '' }, discord: { url: '' }, slack: { url: '' }, twelveData: { key: '', perMin: 8, perDay: 800 }, ibkr: { enabled: false, host: '127.0.0.1', port: 4001, clientId: 77 } };
+const DEFAULT_SETTINGS = { mcp: { enabled: false, token: '' }, ntfy: { server: 'https://ntfy.sh', topic: '' }, telegram: { token: '', chatId: '' }, webhook: { url: '' }, discord: { url: '' }, slack: { url: '' }, twelveData: { key: '', perMin: 8, perDay: 800 }, ibkr: { enabled: false, host: '127.0.0.1', port: 4001, clientId: 77 } };
 const CHANNELS = ['ntfy', 'telegram', 'discord', 'slack', 'webhook'];
 let db = { version: VERSION, alerts: [], screens: [], scripts: [], settings: clone(DEFAULT_SETTINGS), events: [] };
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -580,8 +580,10 @@ async function handleApi(req, res, url) {
   if (p === '/api/events' && m === 'GET') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
     res.write(`retry: 5000\nevent: state\ndata: ${JSON.stringify(publicState())}\n\n`);
+    res.cid = String(url.searchParams.get('cid') || '').slice(0, 40);
     clients.add(res);
-    req.on('close', () => clients.delete(res));
+    appLeader = res;
+    req.on('close', () => { clients.delete(res); if (appLeader === res) appLeader = [...clients].pop() || null; });
     return;
   }
   // Market data from exchanges that don't let web pages call them directly (KuCoin; Bybit in some setups).
@@ -662,6 +664,27 @@ async function handleApi(req, res, url) {
     }
   }
   if (p === '/api/settings' && m === 'GET') return send(res, 200, publicSettings());
+  // ---- AI connector (mcp.js): settings, and the app window answering tool calls
+  if (p === '/api/mcp' && m === 'GET') return send(res, 200, { enabled: !!db.settings.mcp.enabled, token: db.settings.mcp.token, port: server.address().port });
+  if (p === '/api/mcp' && m === 'PUT') {
+    const b = await readJson(req);
+    if (typeof b.enabled === 'boolean') db.settings.mcp.enabled = b.enabled;
+    if (b.newToken || (db.settings.mcp.enabled && !db.settings.mcp.token)) db.settings.mcp.token = 'bz_' + crypto.randomBytes(24).toString('base64url');
+    saveSoon();
+    log('AI connector', db.settings.mcp.enabled ? 'on' : 'off');
+    return send(res, 200, { enabled: db.settings.mcp.enabled, token: db.settings.mcp.token, port: server.address().port });
+  }
+  if (p === '/api/mcp/hello' && m === 'POST') {
+    const b = await readJson(req);
+    const c = [...clients].find((x) => x.cid && x.cid === b.cid);
+    if (c) appLeader = c;
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/mcp/result' && m === 'POST') {
+    const b = await readJson(req), w = appWaits.get(b.id);
+    if (w) { appWaits.delete(b.id); clearTimeout(w.timer); if (b.error) w.reject(Object.assign(new Error(String(b.error).slice(0, 2000)), { app: true })); else w.resolve(b.result); }
+    return send(res, 200, { ok: true });
+  }
   // ---- screener alerts
   if (p === '/api/screens' && m === 'GET') return send(res, 200, db.screens || []);
   if (p === '/api/screens' && m === 'POST') {
@@ -775,6 +798,7 @@ const server = http.createServer(async (req, res) => {
       const hostname = (req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
       if (!isLoopback(hostname)) return send(res, 403, 'Forbidden');
     }
+    if (url.pathname === '/mcp') return await handleMcp(req, res);
     if (url.pathname.startsWith('/api/')) {
       // Other websites can't use this API from your browser.
       const origin = req.headers.origin;
@@ -791,6 +815,55 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: 'Server error' });
   }
 });
+
+// ---------------------------------------------------------------------- AI connector (MCP)
+// Off until turned on in the app. Only for programs on this computer that have its token, never web pages.
+let appLeader = null; // the app window that answers tool calls about watchlists, charts and drawings
+const appWaits = new Map();
+function askApp(tool, args, ms = 25000) {
+  const c = appLeader && clients.has(appLeader) ? appLeader : [...clients].pop();
+  if (!c) return Promise.reject(Object.assign(new Error('Baizak Charts isn\'t open. Open it (the window can stay hidden in the tray or menu bar) and try again.'), { app: true }));
+  const id = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { appWaits.delete(id); reject(Object.assign(new Error('Baizak Charts didn\'t answer in time. Is the window open?'), { app: true })); }, ms);
+    appWaits.set(id, { resolve, reject, timer });
+    c.write(`event: mcp\ndata: ${JSON.stringify({ id, tool, args })}\n\n`);
+  });
+}
+async function addAlertFrom(b) {
+  const a = await makeAlert(b);
+  db.alerts.push(a);
+  if (AL.isBar(a)) { const f = feeds.get(feedKey(a)); if (f && f.ready) evaluate(a, f.bars, true); }
+  saveSoon(); syncFeeds(); broadcastState();
+  log('Alert added (AI connector):', AL.isCond(a) ? AL.condTitle(a) : `${a.symbol} crossing ${a.price}`);
+  return a;
+}
+function deleteAlertById(id) {
+  const a = db.alerts.find((x) => x.id === id);
+  if (!a) return false;
+  db.alerts = db.alerts.filter((x) => x !== a);
+  saveSoon(); syncFeeds(); broadcastState();
+  return true;
+}
+const MCP = require(path.join(ROOT, 'mcp.js')).createMcp({
+  MD, IND, CS, AL, SCR, BT: globalThis.CandelaBacktest, log, version: APP_VERSION || '0',
+  db: () => db, scripts: () => db.scripts, addAlert: (b) => addAlertFrom(b).catch((e) => { throw Object.assign(new Error(e.message), { tool: true }); }), deleteAlert: deleteAlertById, askApp,
+});
+async function handleMcp(req, res) {
+  // web pages can't use it (browsers always send Origin on these requests); only programs with the token
+  if (req.headers.origin) return send(res, 403, { error: 'The AI connector only answers programs on this computer, not web pages' });
+  const cfg = db.settings.mcp || {};
+  if (!cfg.enabled || !cfg.token) return send(res, 403, { error: 'The AI connector is off. Turn it on in Baizak Charts: Help → Connect an AI assistant.' });
+  const given = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const a = Buffer.from(given), b = Buffer.from(cfg.token);
+  if (!(a.length === b.length && crypto.timingSafeEqual(a, b))) return send(res, 401, { error: 'Wrong or missing access token for the AI connector' });
+  if (req.method === 'GET') return send(res, 405, { error: 'Use POST' }, { allow: 'POST' });
+  if (req.method === 'DELETE') return send(res, 200, { ok: true });
+  if (req.method !== 'POST') return send(res, 405, { error: 'Use POST' });
+  let body;
+  try { body = await readJson(req); } catch (e) { return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
+  return MCP.handle(req, res, body);
+}
 
 // Start serving the app and running alerts. Resolves with the port once listening; rejects (instead of
 // exiting) if it can't start, so the desktop app can handle it.

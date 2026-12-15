@@ -9,6 +9,7 @@
 'use strict';
 const URL_ = process.env.BAIZAK_MCP_URL || 'http://127.0.0.1:47821/mcp';
 const TOKEN = process.env.BAIZAK_MCP_TOKEN || '';
+process.stdout.on('error', () => process.exit(0)); // the client went away
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const errReply = (id, message) => (id === undefined || id === null ? null : { jsonrpc: '2.0', id, error: { code: -32000, message } });
 

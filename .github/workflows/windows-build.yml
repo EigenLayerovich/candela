@@ -67,12 +67,8 @@ jobs:
           $cfg = Invoke-RestMethod -Method Put -Uri http://127.0.0.1:47821/api/mcp -ContentType 'application/json' -Body '{"enabled":true}'
           $bridge = Join-Path $exe.DirectoryName 'resources\app.asar.unpacked\desktop\mcp-stdio.js'
           if (-not (Test-Path $bridge)) { throw 'The AI connector bridge is missing from the app' }
-          $env:ELECTRON_RUN_AS_NODE = '1'; $env:BAIZAK_MCP_TOKEN = $cfg.token; $env:BAIZAK_MCP_URL = 'http://127.0.0.1:47821/mcp'
-          $req = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' + "`n" + '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' + "`n"
-          $reply = $req | & $exe.FullName $bridge
-          Remove-Item Env:ELECTRON_RUN_AS_NODE, Env:BAIZAK_MCP_TOKEN, Env:BAIZAK_MCP_URL
-          if (($reply -join "`n") -notmatch 'baizak-charts' -or ($reply -join "`n") -notmatch 'get_watchlists') { "$reply"; throw 'The AI connector bridge did not answer' }
-          'AI connector bridge (Claude Desktop setup): OK'
+          node .github/scripts/mcp-bridge-test.js $exe.FullName $bridge $cfg.token
+          if ($LASTEXITCODE -ne 0) { throw 'The AI connector bridge did not answer' }
           Stop-Process -Name 'Baizak Charts' -Force
           Start-Sleep -Seconds 3
 
@@ -202,9 +198,7 @@ jobs:
           token=$(curl -sf -X PUT -H 'content-type: application/json' -d '{"enabled":true}' http://127.0.0.1:47821/api/mcp | node -p "JSON.parse(require('fs').readFileSync(0)).token")
           bridge="$app/Contents/Resources/app.asar.unpacked/desktop/mcp-stdio.js"
           test -f "$bridge" || { echo 'The AI connector bridge is missing from the app'; exit 1; }
-          reply=$(printf '%s\n%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | ELECTRON_RUN_AS_NODE=1 BAIZAK_MCP_TOKEN="$token" BAIZAK_MCP_URL=http://127.0.0.1:47821/mcp "$app/Contents/MacOS/Baizak Charts" "$bridge")
-          echo "$reply" | grep -q get_watchlists || { echo "$reply"; echo 'The AI connector bridge did not answer'; exit 1; }
-          echo 'AI connector bridge (Claude Desktop setup): OK'
+          node .github/scripts/mcp-bridge-test.js "$app/Contents/MacOS/Baizak Charts" "$bridge" "$token"
           kill $pid || true
           sleep 3
           hdiutil detach /tmp/bzk -force || true

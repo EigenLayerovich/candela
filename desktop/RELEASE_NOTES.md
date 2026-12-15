@@ -1,4 +1,9 @@
-## New in 1.46.0
+## New in 1.47.0
+
+- **New look, closer to the charting apps you know**: the app now uses your system's own interface font (Trebuchet MS on Windows, San Francisco on Mac and iPhone). It also has lighter text, a slimmer top bar, larger drawing-tool icons, denser watchlist rows, and teal/red candles on the dark themes.
+- **Thousands separators**: the price axis, price labels and chart legend show 1,386.47 instead of 1386.47. The price axis widens by itself for long prices.
+
+## In 1.46.0
 
 - **The app updates itself**: Windows and Mac now download new versions in the background. If the app is only in the tray or menu bar, it restarts on the new version by itself. With the window open, you get *Restart now*, or it installs when you quit. Help → *Check for updates* looks right away; untick *Update automatically* in the tray menu to choose yourself.
 - **Mac: no more dragging into Applications**: the Mac app now replaces itself with the new version and opens again (when it's in a folder it can write to, like Applications).

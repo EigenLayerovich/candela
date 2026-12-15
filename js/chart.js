@@ -7,13 +7,13 @@
   const THEMES = {
     dark: {
       bg: '#0F1218', grid: 'rgba(120,130,150,0.09)', text: '#9AA3B2', textStrong: '#E3E7EE', border: '#232937',
-      cross: 'rgba(170,180,200,0.55)', crossLabel: '#2B3242', up: '#22AB94', down: '#F7525F',
+      cross: 'rgba(170,180,200,0.55)', crossLabel: '#2B3242', up: '#089981', down: '#F23645',
       line: '#3D8BFD', area: 'rgba(61,139,253,0.25)', drawing: '#3D8BFD', handleFill: '#0F1218',
       alert: '#F5A623', level: 'rgba(154,163,178,0.45)', band: 'rgba(156,106,222,0.07)',
     },
     black: {
       bg: '#000000', grid: 'rgba(255,255,255,0.06)', text: '#9A9A9A', textStrong: '#EDEDED', border: '#242424',
-      cross: 'rgba(200,200,200,0.5)', crossLabel: '#2A2A2A', up: '#22AB94', down: '#F7525F',
+      cross: 'rgba(200,200,200,0.5)', crossLabel: '#2A2A2A', up: '#089981', down: '#F23645',
       line: '#4C8DFF', area: 'rgba(76,141,255,0.22)', drawing: '#4C8DFF', handleFill: '#000000',
       alert: '#F5A623', level: 'rgba(160,160,160,0.45)', band: 'rgba(150,150,170,0.07)',
     },
@@ -48,6 +48,9 @@
       alert: '#E08A00', level: 'rgba(93,102,117,0.45)', band: 'rgba(124,77,210,0.07)',
     },
   };
+
+  // 1386.47 → 1,386.47 for display (axis, labels, legend); never for numbers that go into inputs
+  const grp = (s) => { const m = /^([+\-−]?)(\d{4,})(.*)$/.exec(String(s)); return m ? m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, ',') + m[3] : s; };
 
   // stops from 0 (nothing) to 1 (the most), as [r, g, b]
   const PALETTES = {
@@ -938,7 +941,7 @@
       if (ohlc) {
         if (idx >= 0 && B[idx]) {
           const b = B[idx], prev = idx ? B[idx - 1].c : b.o, ch = b.c - prev, cls = b.c >= b.o ? 'up' : 'down';
-          const f = (v) => this.fmtPrice(v);
+          const f = (v) => grp(this.fmtPrice(v));
           ohlc.innerHTML = `<i>O</i><b class="${cls}">${f(b.o)}</b><i>H</i><b class="${cls}">${f(b.h)}</b><i>L</i><b class="${cls}">${f(b.l)}</b><i>C</i><b class="${cls}">${f(b.c)}</b>` +
             `<b class="${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '+' : ''}${f(ch)} (${ch >= 0 ? '+' : ''}${((ch / prev) * 100).toFixed(2)}%)</b>`;
         } else ohlc.innerHTML = '';
@@ -966,7 +969,7 @@
           if (pl.palette && ind.out[pl.key + '$i']) color = ind.colors[pl.key + '.' + ind.out[pl.key + '$i'][idx]] || pl.palette[ind.out[pl.key + '$i'][idx]] || color;
           else if (!ind.colors[pl.key] && ind.out[pl.key + '$c']) color = ind.out[pl.key + '$c'][idx] || color;
           if (pl.style === 'mark') { if (v) html += `<b style="color:${color}">${pl.text ? pl.text.replace(/[<&]/g, '') : '●'}</b>`; continue; }
-          html += `<b style="color:${color}">${this._fmtPlot(ind, pl, v)}</b>`;
+          html += `<b style="color:${color}">${grp(this._fmtPlot(ind, pl, v))}</b>`;
         }
         row.innerHTML = html;
       }
@@ -1170,8 +1173,13 @@
       ctx.setTransform(d, 0, 0, d, 0, 0);
       ctx.fillStyle = T.bg;
       ctx.fillRect(0, 0, this.W, this.H);
+      ctx.font = '12px ' + getComputedStyle(this.el).fontFamily;
+      if (this.bars.length) { // price axis: wide enough for this symbol's price label (1,386.47 · 45,409.79 · 574,724.499)
+        const last = this.bars[this.bars.length - 1].c, w = Math.ceil(ctx.measureText(grp(this.fmtPrice(last))).width + 20);
+        const aw = clamp(Math.max(74, w), 74, 120);
+        if (aw !== this.axisW) { this.axisW = aw; if (this.corner) this.corner.style.width = aw + 'px'; }
+      }
       this._layout();
-      ctx.font = '11px ' + getComputedStyle(this.el).fontFamily;
       ctx.textBaseline = 'middle';
 
       if (!this.bars.length) {
@@ -1846,7 +1854,7 @@
         ctx.fill();
         if (pl.text && this.spacing >= 4) ctx.fillText(pl.text, x, above ? y - size * 1.6 - 8 : y + size * 1.6 + 8);
       }
-      ctx.font = '11px ' + getComputedStyle(this.el).fontFamily;
+      ctx.font = '12px ' + getComputedStyle(this.el).fontFamily;
     }
 
     _axisLabel(y, text, bg, fg, p) {
@@ -1858,7 +1866,7 @@
       ctx.fillRect(x, Math.round(y - h / 2), this.axisW - 1, h);
       ctx.fillStyle = fg;
       ctx.textAlign = 'left';
-      ctx.fillText(text, x + 7, Math.round(y) + 0.5);
+      ctx.fillText(grp(text), x + 7, Math.round(y) + 0.5);
     }
 
     _fmtAxis(p, v, step, tick) {
@@ -1886,7 +1894,7 @@
       for (const v of ticks) {
         const y = this.yOf(p, v);
         if (y < p.top + 8 || y > p.top + p.h - 8) continue;
-        ctx.fillText(this._fmtAxis(p, v, step, true), this.plotW + 8, y);
+        ctx.fillText(grp(this._fmtAxis(p, v, step, true)), this.plotW + 8, y);
       }
       // indicator last values (collected, then spread apart so they don't overlap)
       this._labels = [];
@@ -1985,7 +1993,11 @@
       ctx.clip();
       ctx.fillStyle = T.text;
       ctx.textAlign = 'center';
-      for (const tk of ticks) ctx.fillText(tk.label, this.xAt(tk.i), y);
+      for (const tk of ticks) { // a label cut by the chart's left edge is left out, not shown half
+        const x = this.xAt(tk.i);
+        if (x - ctx.measureText(tk.label).width / 2 < 2) continue;
+        ctx.fillText(tk.label, x, y);
+      }
       ctx.restore();
     }
 

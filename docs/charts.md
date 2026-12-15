@@ -88,6 +88,7 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 - **Watchlist** with live prices and 24h change.
 - **CSV import** for anything else: Date, Open, High, Low, Close, Volume (Yahoo Finance-style exports
   work).
+- Look: the interface uses your system font (Trebuchet MS on Windows, San Francisco on Mac and iPhone, Roboto on Android). Prices on the axis, the axis labels and the chart legend have thousands separators (1,386.47), and the price axis widens for long prices.
 - Themes: Black (the default dark theme, true black), Dark blue, Ocean (deep blue), Slate (dark grey), Gray (medium), Light and Paper (warm beige). Pick one from the preview cards in Chart settings, by right-clicking the moon button, or on a phone in More → *Theme*. In Chart settings, *Red up, green down* swaps the colors everywhere; the moon button switches between your light and dark one. Snapshots of the whole layout (camera button): *Copy image to clipboard* (Alt+S) to paste straight into Telegram or any chat, or *Save image* (Alt+Shift+S) as a PNG file. Everything is persisted in your browser.
 - Offline fallback: if Binance is unreachable it switches to a simulated demo feed.
 

@@ -220,7 +220,7 @@ function openPhoneMore() {
     ['Trade and analyze', [['Strategy Tester', click('testerBtn')], ['Paper trading', click('tradeBtn')], ...($('#bookBtn').hidden ? [] : [['Order book, trades and liquidations', () => { state.flow.open = true; save(); updateFlow(); document.documentElement.classList.add('book-open'); }]]),
       ['Custom indicators (scripts)', click('scriptBtn')], ['Market: screener, matrix, funding', () => openMarket()], ['Screener alerts', () => openScreenAlerts()]]],
     ['Share', [['Copy chart image', copySnapshot], ...(PREVIEW ? [] : [['Save chart image', snapshot]])]],
-    ['App', [['Chart settings', click('settingsBtn')], ['Theme', openThemes], ['Alert server and notifications', click('serverBtn')]]],
+    ['App', [['Chart settings', click('settingsBtn')], ['Theme', openThemes], ['Language', () => { const sel = h('select', {}, Object.entries(I18N_NAMES).map(([k, n]) => h('option', { value: k, selected: k === state.lang }, n))); sel.addEventListener('change', () => setLanguage(sel.value)); openModal('Language', h('div', { class: 'form' }, h('label', {}, h('span', {}, 'Language'), sel))); }], ['Alert server and notifications', click('serverBtn')]]],
     ['Help', [['Documentation', () => openDocs()], ['Backup and sync', openBackupSync], ['Report a problem', openReport]]],
   ];
   let m;

@@ -183,8 +183,9 @@ every computer whose app is open, so with both computers on you get each alert t
 Baizak Charts can work with an AI assistant you use: Claude Desktop, Claude Code, Cursor, or another app that
 supports MCP (Model Context Protocol). The assistant can read prices and candles, calculate indicators and run
 Pine Script or Baizak Script on any symbol and timeframe (with backtest results for strategies), scan the
-futures screener, read and change your watchlists, charts, indicators and drawings, look at a picture of your
-charts, and create, list and delete alerts. It can't trade: there are no order tools.
+futures screener, read the news, the economic calendar and large Hyperliquid positions, read and change your
+watchlists, charts, indicators and drawings, look at a picture of your charts, and create, list and delete
+alerts. It can't trade: there are no order tools.
 
 1. In the Windows or Mac app (or `node server.js`): Help → **Connect an AI assistant…** → *Turn on*.
 2. Copy the setup for your app from that dialog:

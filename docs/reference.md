@@ -29,7 +29,7 @@ The project's files, and the limits to know about.
   `preload.js`, `sync.js` (cloud folder sync), `macupdate.js` (the Mac app replacing itself with an update), icons
 - `ios/`: the iPhone and iPad app (Xcode): `WebViewController.swift` (the page and what it can ask of the
   phone), `LocalScheme.swift` (serves the app, relays market data), `CloudSync.swift` (cloud folder sync)
-- `js/app-*.js`: the app shell, in 16 files loaded in order (core, slots, layout-ui, toolbar-dialogs, search,
+- `js/app-*.js`: the app shell, in 16 files loaded in order, with `js/i18n.js` (the interface languages) after core (core, slots, layout-ui, toolbar-dialogs, search,
   indicators-ui, scripts, watchlist-market, flow, alerts, trading, server, backup, ai, news, boot): chart layouts and sync,
   the top bar, dialogs, watchlist, Market window, alerts, paper trading, Strategy Tester, backup and cloud
   sync, the phone layout

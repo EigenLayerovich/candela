@@ -751,6 +751,10 @@ function openChartSettings() {
   const orig = clone(state.look || {}), L = (state.look = clone(orig));
   const T = CC.THEMES[state.theme] || CC.THEMES.black;
   const form = h('div', { class: 'form' });
+  // the interface language (js/i18n.js); changing it reloads the app
+  const lang = h('select', {}, Object.entries(I18N_NAMES).map(([k, n]) => h('option', { value: k, selected: k === state.lang }, n)));
+  lang.addEventListener('change', () => setLanguage(lang.value));
+  form.appendChild(h('label', { title: 'The interface\'s menus, buttons and panels; longer help texts stay in English' }, h('span', {}, 'Language'), lang));
   const color = (key, label) => {
     const inp = h('input', { type: 'color', value: (L[key] || T[key] || '#000000').slice(0, 7) });
     const reset = h('button', { class: 'btn small-btn', title: 'Theme color', onclick: () => { delete L[key]; inp.value = (T[key] || '#000000').slice(0, 7); applyLook(); } }, 'Reset');

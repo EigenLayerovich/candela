@@ -1124,3 +1124,5 @@ html.phone .cal-row .cal-num { display: none; }
 .ot-chev { width: 10px; color: var(--muted); font-size: 10px; transition: transform 0.12s; }
 .ot-chev.shut { transform: rotate(-90deg); }
 .share-link { width: 100%; font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 6px 8px; }
+.wl-tab, .tt-tab, .rb-btn, .tab { white-space: nowrap; }
+#flowCtl { overflow-x: auto; scrollbar-width: none; }

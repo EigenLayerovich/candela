@@ -1,4 +1,8 @@
-## New in 1.50.0
+## New in 1.51.0
+
+- **Languages**: the menus, buttons, panels, chart types, Strategy Tester and paper trading now come in Español, Português, Deutsch, Français, Italiano, Русский, Українська, Türkçe, Polski, 中文, 日本語 and 한국어. The app follows your system's language the first time. Change it in Chart settings → *Language*. Longer help texts stay in English for now.
+
+## In 1.50.0
 
 - **Whale positions (Hyperliquid)**: a new indicator shows the open positions of Hyperliquid's 150 largest accounts on your coin. Each one's real liquidation price appears at the right edge of the chart, longs in red and shorts in green, with the biggest labelled.
 - **News and economic calendar**: new *News* and *Calendar* tabs in the Market window. *Remind me* sends a notification before an event, and important events can show as flags on your charts' time axis.

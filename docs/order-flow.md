@@ -66,8 +66,8 @@ the top 20 levels instead.
     first; click one to open it.
   - *Calendar*: this week's economic events (ForexFactory's calendar) by day, in your time zone, with impact,
     forecast and previous value; pick the currencies and the impact. *Remind me* sends a notification ten
-    minutes before (on your phone or in chat too, like alerts), and *on charts* puts high (and medium) impact
-    events as flags above every chart's time axis; hover a flag to see what it is. News and the calendar come
+    minutes before (on your phone or in chat too, like alerts), and *on charts* (off until you choose it) puts high
+    (and medium) impact events as small flags above every chart's time axis; hover a flag to see what it is. News and the calendar come
     through the alert server (the desktop apps, or node server.js).
   - *Fear & Greed*: the Crypto Fear & Greed Index (alternative.me) today, compared with yesterday, last
     week, last month and a year ago, with its history.

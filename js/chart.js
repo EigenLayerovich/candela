@@ -2085,11 +2085,12 @@
         const x = Math.round(this.xAt(this.timeToIndex(e.t))) + 0.5;
         if (x < 4 || x > this.plotW - 4) continue;
         const col = e.impact === 'High' ? T.down : e.impact === 'Medium' ? (T.alert || '#F5A623') : T.text;
-        ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.setLineDash([2, 3]);
-        ctx.beginPath(); ctx.moveTo(x, this.main.top); ctx.lineTo(x, y0 - 14); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
         const lvl = placed.filter((px) => Math.abs(px - x) < 26).length; // stack flags that would overlap
         placed.push(x);
         const yy = y0 - 8 - lvl * 13;
+        // a short dashed stem above the flag (not across the whole chart)
+        if (!lvl) { ctx.strokeStyle = col; ctx.globalAlpha = 0.45; ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(x, yy - 6); ctx.lineTo(x, yy - 30); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         ctx.fillStyle = col; ctx.fillRect(x - 11, yy - 5, 22, 11);
         ctx.fillStyle = '#fff'; ctx.fillText(e.country.slice(0, 3), x, yy + 0.5);
         if (this.hover && Math.abs(this.hover.x - x) <= 11 && Math.abs(this.hover.y - yy) <= 7) hovered = { e, x, y: yy };

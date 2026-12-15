@@ -4,7 +4,9 @@
  * top-level names. */
 'use strict';
 
-state.cal = { impact: 'High', ccy: ['USD'], onChart: 'High', lead: 10, ...(state.cal || {}) };
+state.cal = { impact: 'High', ccy: ['USD'], onChart: 'Off', lead: 10, ...(state.cal || {}) };
+// event flags on charts are off unless you turn them on (they were on by default in 1.50–1.51)
+if (!state.cal.offByDefault) { state.cal.onChart = 'Off'; state.cal.offByDefault = true; }
 const CAL_CCY = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'CAD', 'AUD', 'NZD', 'CHF'];
 const news = { cal: null, calAt: 0, reminders: [] };
 const needServerMsg = (what) => h('p', { class: 'muted' }, `${what} come through the alert server: use the Windows or Mac app, or run node server.js and open the app from it.`);

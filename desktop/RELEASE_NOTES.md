@@ -1,4 +1,8 @@
-## New in 1.51.0
+## New in 1.51.1
+
+- **Calendar flags on charts are off by default**: turn them on in Market → Calendar. When they're on, each event has only a short marker above the time axis instead of a dashed line across the whole chart.
+
+## In 1.51.0
 
 - **Languages**: the menus, buttons, panels, chart types, Strategy Tester and paper trading now come in Español, Português, Deutsch, Français, Italiano, Русский, Українська, Türkçe, Polski, 中文, 日本語 and 한국어. The app follows your system's language the first time. Change it in Chart settings → *Language*. Longer help texts stay in English for now.
 

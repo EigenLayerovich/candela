@@ -1959,8 +1959,10 @@
     _fmtAxis(p, v, step, tick) {
       if (p === this.main && this._base) return this._fmtPct(v, tick ? clamp(-Math.floor(Math.log10(step || 1)), 0, 4) : 2);
       if (p === this.main) {
+        // ticks show the price's own decimals, like the price itself (1,400.00, not 1,400); a tick step finer
+        // than that (zoomed in very far) adds the digits it needs
         if (!tick || this.compact) return this.fmtPrice(v);
-        return v.toFixed(Math.min(this.decimals, clamp(-Math.floor(Math.log10(step || 1)), 0, 8)));
+        return v.toFixed(Math.max(this.decimals, clamp(-Math.floor(Math.log10(step || 1)), 0, 8)));
       }
       const volOnly = this.indicators.filter((i) => i.pane === p).some((i) => i.def.plots.some((pl) => pl.format === 'volume'));
       if (volOnly || Math.abs(v) >= 1e5) return fmtCompact(v);

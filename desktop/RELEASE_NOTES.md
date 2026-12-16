@@ -1,4 +1,8 @@
-## New in 1.53.0
+## New in 1.53.1
+
+- **Price axis**: the numbers on the price axis show the price's decimals, like 1,400.00 instead of 1,400.
+
+## In 1.53.0
 
 Fixes from a review of the app's security and of its trading simulation.
 

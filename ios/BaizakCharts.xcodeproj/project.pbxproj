@@ -218,7 +218,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.53.0;
+				MARKETING_VERSION = 1.53.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -248,7 +248,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.53.0;
+				MARKETING_VERSION = 1.53.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.baizakcharts.app;
 				PRODUCT_NAME = BaizakCharts;
 				SWIFT_EMIT_LOC_STRINGS = YES;

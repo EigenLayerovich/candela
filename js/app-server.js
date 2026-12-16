@@ -27,7 +27,8 @@ async function checkForUpdate() {
   if (!latest || !newer(latest, mine) || updateShown === latest) return;
   // the desktop app updates itself: it downloads the new version in the background and says when it's ready
   const U = desktop && window.candelaDesktop.update;
-  if (U && U.mode && U.auto) { updateShown = latest; U.start(latest).then(renderUpdateState); return; }
+  // (Windows only: a Mac app never fetches or installs an update by itself, see desktop/main.js)
+  if (U && U.mode === 'install' && U.auto) { updateShown = latest; U.start(latest).then(renderUpdateState); return; }
   if (lsGet('candela.skipVersion') === latest) return;
   updateShown = latest;
   showUpdateNotice(latest, mine, rel, !!desktop);
@@ -58,7 +59,7 @@ function showUpdateNotice(latest, mine, rel, desktop) {
   if (!U) return;
   updateNote = { latest, mine, rel };
   const hint = note.querySelector('p.muted'), btns = note.querySelector('.update-btns');
-  hint.textContent = U.mode === 'download' ? 'Baizak Charts downloads the new version and opens it; then drag it into Applications. Your charts and alerts are kept.'
+  hint.textContent = U.mode === 'download' ? 'Baizak Charts downloads the new version and opens it: drag it into Applications and replace the old one. Because the app isn\'t notarized by Apple, macOS asks you to confirm the first time it opens. Your charts and alerts are kept.'
     : 'Baizak Charts downloads it, then restarts on the new version. Your charts and alerts are kept.';
   btns.lastElementChild.replaceWith(h('button', { class: 'btn primary', onclick: () => U.start(latest) }, U.mode === 'download' ? 'Download update' : 'Update now'));
   U.state().then(renderUpdateState);
@@ -124,7 +125,7 @@ async function checkUpdatesNow() {
 // until it is back, then reports what happened in the meantime.
 const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } };
-const srv = { available: false, connected: false, lost: false, needsToken: false, es: null, channels: [], events: [], screens: [], token: lsGet('candela.serverToken') };
+const srv = { available: false, connected: false, lost: false, needsToken: false, es: null, channels: [], events: [], screens: [], get token() { return MD.serverToken(); } };
 const servedByServer = (a) => srv.connected && a.server;
 
 async function srvApi(method, p, body) {
@@ -147,16 +148,29 @@ async function probeServer() {
   if (r.status === 401) { srv.available = true; srv.needsToken = true; return renderServerStatus(); }
   const j = r.ok ? await r.json().catch(() => null) : null;
   if (!j || j.app !== 'candela-alert-server') return renderServerStatus(); // served by a plain web server
+  if (j.needsToken) { srv.available = true; srv.needsToken = true; return renderServerStatus(); } // (no token yet, or a wrong one)
   srv.available = true;
   srv.needsToken = false;
   if (j.appVersion) { srv.appVersion = j.appVersion; checkForUpdate(); }
-  MD.setProxy('/api/proxy', srv.token);
+  MD.setProxy('/api/proxy');
   openServerEvents();
 }
 
-function openServerEvents() {
+// EventSource can't send the token in a header, and it must not go in the address: a short-lived ticket
+// opens the stream. If the stream closes for good (the ticket ran out before a reconnect, or the server
+// restarted), a new ticket opens it again.
+let srvReopen = null;
+async function openServerEvents() {
+  clearTimeout(srvReopen);
   if (srv.es) srv.es.close();
-  const es = (srv.es = new EventSource('/api/events?cid=' + AI_CID + (srv.token ? '&token=' + encodeURIComponent(srv.token) : '')));
+  let tk;
+  try { tk = (await srvApi('POST', '/api/ticket', {})).ticket; } catch (e) {
+    if (e.status === 401) { srv.needsToken = true; renderServerStatus(); return; }
+    if (srv.connected) onServerLost();
+    srvReopen = setTimeout(probeServer, 10000);
+    return;
+  }
+  const es = (srv.es = new EventSource('/api/events?cid=' + AI_CID + '&ticket=' + encodeURIComponent(tk)));
   es.addEventListener('mcp', (e) => handleAiRequest(JSON.parse(e.data))); // the AI connector (app-ai.js)
   es.addEventListener('state', (e) => {
     const d = JSON.parse(e.data);
@@ -169,7 +183,10 @@ function openServerEvents() {
     if (ev.expired) { toast(ev.message, 'info', 5000); return; }
     notify(ev.message, { fromServer: true });
   });
-  es.onerror = () => { if (srv.connected) onServerLost(); };
+  es.onerror = () => {
+    if (srv.connected) onServerLost();
+    if (es.readyState === EventSource.CLOSED && srv.es === es) { clearTimeout(srvReopen); srvReopen = setTimeout(probeServer, 5000); }
+  };
 }
 
 const toServer = (a) => {
@@ -315,9 +332,9 @@ function openServerDialog() {
   const footer = [h('span', { class: 'spacer' })];
   let m;
   if (srv.needsToken) {
-    const input = h('input', { type: 'password', id: 'srvToken', class: 'search', placeholder: 'Access token (CANDELA_TOKEN)', autocomplete: 'off' });
-    body.append(h('p', {}, 'This alert server is protected with an access token. Enter the CANDELA_TOKEN it was started with.'), input);
-    footer.push(h('button', { class: 'btn primary', onclick: () => { srv.token = input.value.trim(); lsSet('candela.serverToken', srv.token); m.close(); probeServer(); } }, 'Connect'));
+    const input = h('input', { type: 'password', id: 'srvToken', class: 'search', placeholder: 'Access key', autocomplete: 'off' });
+    body.append(h('p', {}, 'The Baizak Charts server needs its access key. It is printed when the server starts (and kept in access-key.txt next to its data), or it is the CANDELA_TOKEN you started it with. This browser remembers it.'), input);
+    footer.push(h('button', { class: 'btn primary', onclick: () => { lsSet('candela.serverToken', input.value.trim()); m.close(); probeServer(); } }, 'Connect'));
     m = openModal('Alert server', body, { footer });
     input.focus();
     return;

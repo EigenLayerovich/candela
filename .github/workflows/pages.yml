@@ -26,6 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # stop loss / take profit on gaps, drawdown, CSV import: a wrong result here isn't published
+      - name: Check the trading simulation
+        run: node .github/scripts/sim-test.js
+
       - name: Collect the web app
         run: |
           mkdir -p _site

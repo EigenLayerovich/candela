@@ -92,9 +92,10 @@
   }
 
   // A whole candle (Bar Replay): orders fill at their price, or at the open if it gapped past it; then
-  // stop loss / take profit inside the candle (the stop counts first if both are touched).
+  // stop loss / take profit (see bracketExit).
   function onBar(acc, sym, bar) {
     const fills = [];
+    const before = acc.positions[sym], had = before ? { qty: before.qty, sl: before.sl, tp: before.tp } : null;
     for (const o of acc.orders.filter((x) => x.sym === sym)) {
       let px = null;
       if (o.type === 'limit') px = o.side === 'buy' ? (bar.l <= o.price ? Math.min(o.price, bar.o) : null) : (bar.h >= o.price ? Math.max(o.price, bar.o) : null);
@@ -106,14 +107,29 @@
     }
     const pos = acc.positions[sym];
     if (pos) {
-      const long = pos.qty > 0;
-      const slHit = pos.sl > 0 && (long ? bar.l <= pos.sl : bar.h >= pos.sl), tpHit = pos.tp > 0 && (long ? bar.h >= pos.tp : bar.l <= pos.tp);
-      if (slHit) fills.push(closePosition(acc, sym, long ? Math.min(bar.o, pos.sl) : Math.max(bar.o, pos.sl), bar.t, 'Stop loss'));
-      else if (tpHit) fills.push(closePosition(acc, sym, long ? Math.max(bar.o, pos.tp) : Math.min(bar.o, pos.tp), bar.t, 'Take profit'));
+      // the brackets were working at the open only if the position and its levels were already there then;
+      // a position opened (or changed) by an order during this candle can't use the earlier open
+      const fromOpen = !!had && had.qty === pos.qty && had.sl === pos.sl && had.tp === pos.tp;
+      const x = bracketExit(pos.qty > 0, bar, pos.sl, pos.tp, fromOpen);
+      if (x) fills.push(closePosition(acc, sym, x.price, bar.t, x.stop ? 'Stop loss' : 'Take profit'));
     }
     return fills;
   }
 
+  // Stop loss / take profit inside one candle. Brackets already working at the open fill at the open when
+  // it gapped past either level (a gap above a long's target is a take profit, not a stop). Inside the
+  // candle the order of the high and the low is unknown, so when both levels are touched the stop counts
+  // first. A bracket placed during the candle (fromOpen false) can't use that candle's earlier open.
+  function bracketExit(long, b, stop, target, fromOpen) {
+    const s = stop > 0, t = target > 0;
+    if (fromOpen) {
+      if (s && (long ? b.o <= stop : b.o >= stop)) return { price: b.o, stop: true };
+      if (t && (long ? b.o >= target : b.o <= target)) return { price: b.o, stop: false };
+    }
+    if (s && (long ? b.l <= stop : b.h >= stop)) return { price: stop, stop: true };
+    if (t && (long ? b.h >= target : b.l <= target)) return { price: target, stop: false };
+    return null;
+  }
   const unrealized = (pos, price) => (price > 0 ? (price - pos.avg) * pos.qty : 0);
   // prices: { sym: last price }
   function equity(acc, prices) {

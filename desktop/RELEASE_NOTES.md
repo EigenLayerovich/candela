@@ -1,4 +1,16 @@
-## New in 1.52.0
+## New in 1.53.0
+
+Fixes from a review of the app's security and of its trading simulation.
+
+- **Mac updates are now installed by you**: *Download update* saves the new version in Downloads and opens it. Drag it into Applications. The app no longer replaces itself, because without an Apple Developer ID nothing could prove a download really came from Baizak Charts. macOS now checks the new app the first time it opens. Windows updates work as before.
+- **The alert server needs its access key, also on your own computer**: other programs can't read your settings or turn on the AI connector. The desktop apps handle this by themselves. With `node server.js`, paste the key it prints, once.
+- **The AI connector's token is hidden** until you click *Show token* or *Copy*.
+- **Desktop app**: cloud sync reads and writes only in a folder you chose or a cloud folder it found, and only the app's own page can use the desktop features. The page also runs only its own scripts.
+- **Strategy Tester and Bar Replay**: a candle that opens beyond a long's target is now a take profit at the open, not a stop, even if it later dips to the stop (the same for shorts). A stop or target placed during a candle no longer fills at that candle's earlier open.
+- **Max drawdown in percent** is now the largest percent fall. Before, it could show a smaller one (10% instead of 20%).
+- **CSV import** skips rows with a missing or broken price, or a high and low that don't fit the candle, and lists them. Before, an empty low was read as 0. Rows with the same time keep the later one. Prices like `"1,234.5"` and `1234,5` (with `;` between columns) are now read correctly.
+
+## In 1.52.0
 
 - **Annotation tools**: a new group in the left toolbar with Text, Note, Price note, Pin, Table, Callout, Comment, Price label, Signpost and Flag mark, plus Image (a picture on the chart) and Post or link (a card that opens a post, article or video). Double-click one to edit it.
 - **Emojis, stickers and icons**: the smiley button in the left toolbar opens a picker with emojis, badges like BUY, SELL, HODL and TO THE MOON, and simple icons. Pick one, then click the chart. Recently used ones stay at the top.

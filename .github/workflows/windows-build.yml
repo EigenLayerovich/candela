@@ -56,6 +56,9 @@ jobs:
           if (-not (Test-Path $lnk)) { throw 'Start menu shortcut is missing' }
           'Start menu shortcut: OK'
 
+          # the app's API key is normally new each session and only its window gets it; the check sets it
+          $env:BAIZAK_SERVER_TOKEN = 'ci-' + [guid]::NewGuid().ToString('N')
+          $auth = @{ Authorization = "Bearer $env:BAIZAK_SERVER_TOKEN" }
           Start-Process $exe.FullName
           if (-not (Wait-App)) { throw 'Installed Baizak Charts did not start its alert server' }
           $page = Invoke-WebRequest -Uri http://127.0.0.1:47821/ -UseBasicParsing
@@ -64,7 +67,13 @@ jobs:
 
           # the AI connector: turn it on, then talk to it through the bridge Claude Desktop starts
           # (the app's own exe running desktop/mcp-stdio.js as Node)
-          $cfg = Invoke-RestMethod -Method Put -Uri http://127.0.0.1:47821/api/mcp -ContentType 'application/json' -Body '{"enabled":true}'
+          # other programs can't use the API: without the key, turning the connector on is refused
+          $refused = $false
+          try { Invoke-RestMethod -Method Put -Uri http://127.0.0.1:47821/api/mcp -ContentType 'application/json' -Body '{"enabled":true}' | Out-Null } catch { $refused = $_.Exception.Response.StatusCode.value__ -eq 401 }
+          if (-not $refused) { throw 'The API answered without its access key' }
+          'API without the access key: refused (401)'
+          Invoke-RestMethod -Method Put -Uri http://127.0.0.1:47821/api/mcp -Headers $auth -ContentType 'application/json' -Body '{"enabled":true}' | Out-Null
+          $cfg = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:47821/api/mcp/reveal -Headers $auth -ContentType 'application/json' -Body '{}'
           $bridge = Join-Path $exe.DirectoryName 'resources\app.asar.unpacked\desktop\mcp-stdio.js'
           if (-not (Test-Path $bridge)) { throw 'The AI connector bridge is missing from the app' }
           node .github/scripts/mcp-bridge-test.js $exe.FullName $bridge $cfg.token
@@ -184,6 +193,8 @@ jobs:
           app="/tmp/bzk/Baizak Charts.app"
           codesign --verify --deep "$app" && echo 'Signature (ad-hoc): OK'
           lipo -archs "$app/Contents/MacOS/Baizak Charts"
+          # the app's API key is normally new each session and only its window gets it; the check sets it
+          export BAIZAK_SERVER_TOKEN="ci-$(uuidgen)"
           "$app/Contents/MacOS/Baizak Charts" > /tmp/bzk.log 2>&1 &
           pid=$!
           ok=0
@@ -195,7 +206,11 @@ jobs:
           curl -sf http://127.0.0.1:47821/ | grep -q '<title>Baizak Charts' || { echo 'The app page did not load'; exit 1; }
           echo 'Mac app runs: alert server and app page respond'
           # the AI connector through the bridge Claude Desktop starts (the app's own binary as Node)
-          token=$(curl -sf -X PUT -H 'content-type: application/json' -d '{"enabled":true}' http://127.0.0.1:47821/api/mcp | node -p "JSON.parse(require('fs').readFileSync(0)).token")
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'content-type: application/json' -d '{"enabled":true}' http://127.0.0.1:47821/api/mcp)
+          [ "$code" = 401 ] || { echo "The API answered without its access key ($code)"; exit 1; }
+          echo 'API without the access key: refused (401)'
+          curl -sf -X PUT -H "authorization: Bearer $BAIZAK_SERVER_TOKEN" -H 'content-type: application/json' -d '{"enabled":true}' http://127.0.0.1:47821/api/mcp > /dev/null
+          token=$(curl -sf -X POST -H "authorization: Bearer $BAIZAK_SERVER_TOKEN" -H 'content-type: application/json' -d '{}' http://127.0.0.1:47821/api/mcp/reveal | node -p "JSON.parse(require('fs').readFileSync(0)).token")
           bridge="$app/Contents/Resources/app.asar.unpacked/desktop/mcp-stdio.js"
           test -f "$bridge" || { echo 'The AI connector bridge is missing from the app'; exit 1; }
           node .github/scripts/mcp-bridge-test.js "$app/Contents/MacOS/Baizak Charts" "$bridge" "$token"
@@ -203,14 +218,14 @@ jobs:
           sleep 3
           hdiutil detach /tmp/bzk -force || true
 
-      # required: a Mac app that can't update itself isn't released
-      - name: Test updating from inside the app (replace itself from a local feed, open again)
+      # required: the Mac app downloads an update for you to install, marked as quarantined so macOS checks
+      # it, and never replaces itself (it isn't notarized, so nothing could prove the download is ours)
+      - name: Test the Mac update download (no self-replacement)
         run: |
           set -e
           v=$(node -p "require('./package.json').version")
           dmg="dist/Baizak-Charts-$v-mac.dmg"
           app="$HOME/Applications/Baizak Charts.app"
-          # installed where it can replace itself
           mkdir -p "$HOME/Applications"
           hdiutil attach "$dmg" -nobrowse -mountpoint /tmp/bzk2
           ditto "/tmp/bzk2/Baizak Charts.app" "$app"
@@ -223,21 +238,17 @@ jobs:
           python3 -m http.server 8099 --bind 127.0.0.1 --directory feed > /tmp/feed.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8099/latest.yml > /dev/null && break; sleep 1; done
           log="$HOME/Library/Application Support/Candela/update.log"
-          rm -f "$log"
+          got="$HOME/Downloads/Baizak-Charts-99.0.0-mac.dmg"
+          rm -f "$log" "$got"
           BAIZAK_UPDATE_FEED=http://127.0.0.1:8099 BAIZAK_UPDATE_SELFTEST=1 "$app/Contents/MacOS/Baizak Charts" > /tmp/bzk-upd.log 2>&1 &
-          for i in $(seq 1 240); do sleep 1; grep -q 'mac update: installed' "$log" 2>/dev/null && break; done
-          tail -30 "$log" || true
-          grep -q 'mac update: installed' "$log" || { echo 'The app did not replace itself'; tail -30 /tmp/bzk-upd.log; exit 1; }
-          test ! -e "$app/.before-update" || { echo 'The old app is still in place'; exit 1; }
-          test ! -e "$app.old" && test ! -e "$app.new"
-          codesign --verify --deep "$app" && echo 'New version in place, signature (ad-hoc): OK'
-          ok=0
-          for i in $(seq 1 90); do
-            sleep 1
-            if curl -sf http://127.0.0.1:47821/api/status | grep -q candela-alert-server; then ok=1; break; fi
-          done
-          [ $ok = 1 ] || { echo 'The new version did not open again'; exit 1; }
-          echo 'Updated from inside the app and opened again: OK'
+          for i in $(seq 1 120); do sleep 1; grep -q 'self-test: state ready' "$log" 2>/dev/null && break; done
+          tail -20 "$log" || true
+          grep -q 'self-test: state ready' "$log" || { echo 'The update was not downloaded'; tail -30 /tmp/bzk-upd.log; exit 1; }
+          test -f "$got" || { echo 'The update is not in Downloads'; exit 1; }
+          xattr -p com.apple.quarantine "$got" || { echo 'The download is not marked as quarantined'; exit 1; }
+          sleep 5
+          test -e "$app/.before-update" || { echo 'The app replaced itself'; exit 1; }
+          echo 'Mac update: downloaded to Downloads, quarantined, app left alone: OK'
           pkill -f 'Baizak Charts.app/Contents/MacOS/Baizak Charts' || true
 
       # GitHub's Mac machines are sometimes scarce: the Mac file joins the release on its own, so the

@@ -412,11 +412,21 @@ $('#csvInput').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!f) return;
   try {
-    const { bars, interval } = MD.parseCSV(await f.text());
+    const { bars, interval, rejected, duplicates } = MD.parseCSV(await f.text());
     const name = 'CSV:' + f.name.replace(/\.[^.]+$/, '').toUpperCase().replace(/[^A-Z0-9._-]/g, '_');
     csvData[name] = { bars, interval };
     closeModal();
-    toast(`Imported ${bars.length} bars from ${f.name}`, 'info');
+    if (rejected.length || duplicates) {
+      // say exactly what was left out, so a bad row can't quietly change a backtest
+      const list = rejected.slice(0, 8).map((r) => h('li', {}, `Line ${r.line}: ${r.reason}`));
+      if (rejected.length > 8) list.push(h('li', { class: 'muted' }, `…and ${rejected.length - 8} more`));
+      const m = openModal('CSV imported with skipped rows', h('div', { class: 'form' },
+        h('p', {}, `${bars.length} candles imported from ${f.name}.`),
+        rejected.length ? h('p', {}, `${rejected.length} row${rejected.length > 1 ? 's were' : ' was'} skipped because a price was missing or didn't fit the candle:`) : '',
+        rejected.length ? h('ul', { class: 'small' }, list) : '',
+        duplicates ? h('p', {}, `${duplicates} row${duplicates > 1 ? 's' : ''} had the same time as an earlier row; the later row in the file was used.`) : ''),
+        { footer: [h('span', { class: 'spacer' }), h('button', { class: 'btn primary', onclick: () => m.close() }, 'OK')] });
+    } else toast(`Imported ${bars.length} bars from ${f.name}`, 'info');
     if (csvTarget === 'compare') active.addCompare(name); else openSymbol(name);
     csvTarget = 'main';
   } catch (err) { toast('CSV import failed: ' + err.message, 'error', 7000); }

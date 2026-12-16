@@ -186,14 +186,10 @@ for (const c of state.charts) {
 // pages to load their data (KuCoin) go through the server.
 (() => {
   // the iPhone app relays these itself (see ios/BaizakCharts/LocalScheme.swift)
-  if (window.candelaDesktop && window.candelaDesktop.platform === 'ios') { MD.setProxy('/api/proxy', ''); return; }
+  if (window.candelaDesktop && window.candelaDesktop.platform === 'ios') { MD.setProxy('/api/proxy'); return; }
   if (PREVIEW || location.protocol === 'file:') return;
   const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-  if (nav && Array.isArray(nav.serverTiming) && nav.serverTiming.some((e) => e.name === 'candela')) {
-    let token = '';
-    try { token = localStorage.getItem('candela.serverToken') || ''; } catch (e) { /* ignore */ }
-    MD.setProxy('/api/proxy', token);
-  }
+  if (nav && Array.isArray(nav.serverTiming) && nav.serverTiming.some((e) => e.name === 'candela')) MD.setProxy('/api/proxy'); // (with MD.serverToken())
 })();
 for (const [i, c] of state.charts.entries()) {
   if (PREVIEW) c.symbol = i ? 'DEMO' + (i + 1) : 'DEMO';

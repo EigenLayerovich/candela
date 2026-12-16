@@ -136,7 +136,9 @@ node server.js
 For Interactive Brokers data, install the server's one library first (`npm install --omit=dev` in
 the Baizak Charts folder). Everything else works without it.
 
-Then open http://localhost:8000.
+Then open http://localhost:8000. The first time, the **Server** badge in the Alerts panel says *sign in*:
+click it and paste the access key the server printed when it started (it's also in `data/access-key.txt`).
+The browser remembers it.
 
 Without Node, any static web server works too (`python3 -m http.server 8000`), or open `index.html`
 directly. Everything works the same, except alerts only run while the page is open.
@@ -199,30 +201,31 @@ alerts. It can't trade: there are no order tools.
    last week's range on my chart", "alert me when BTC crosses 100,000".
 
 The connector is off until you turn it on, answers only programs on your computer that have its token (never
-web pages), and *New token* locks out the old one.
+web pages), and *New token* locks out the old one. The dialog shows the token hidden (`••••1234`) until you
+click *Show token* or *Copy*.
 
 ## Updates
 
-The Windows and Mac apps **update themselves**. A minute after they start, and then every 4 hours, they
-look for a new release and download it in the background. Then:
+The **Windows app updates itself**. A minute after it starts, and then every 4 hours, it looks for a new
+release and downloads it in the background. Then:
 
-- If the app is only running in the tray or menu bar (its window closed), it restarts on the new version
-  right away. It takes a few seconds, comes back in the tray, and your alerts keep running.
+- If the app is only running in the tray (its window closed), it restarts on the new version right away. It
+  takes a few seconds, comes back in the tray, and your alerts keep running.
 - If its window is open, a small notice says *Baizak Charts x.y.z is ready* with **Restart now**. Or keep
   working: it installs when you quit Baizak Charts.
 - Your charts, drawings, alerts and settings are kept.
 
 **Help (?) → Check for updates** looks right away. To update only when you choose, untick **Update
-automatically** in the tray icon's menu (on a Mac, the menu-bar icon); the app then shows *Update now* when
-there's a new version.
+automatically** in the tray icon's menu; the app then shows *Update now* when there's a new version.
 
 - **Windows (installed)**: the installer runs quietly in the background. A log is kept in
   `%APPDATA%\Candela\update.log`.
-- **Mac**: the app isn't signed with a paid Apple Developer ID, so macOS's own updater can't replace it.
-  Instead it downloads the new `.dmg`, and once the app has quit, it copies the new version over itself
-  and opens it again. This needs the app in a folder it can write to: *Applications* is fine for an
-  administrator account. If it can't (for example when it runs straight from the disk image), it opens the
-  `.dmg` for you to drag into *Applications*, as before. The log is in
+- **Mac**: the app tells you when there's a new version, but it doesn't install updates by itself. It
+  isn't signed with an Apple Developer ID or notarized, so nothing on your Mac could prove that a
+  downloaded copy really comes from Baizak Charts. **Download update** saves the new `.dmg` in *Downloads*
+  and opens it: drag the app into *Applications* and choose *Replace*. The download is marked as coming from
+  the internet, so macOS checks the new app and asks you to confirm the first time it opens (if it says it
+  can't be opened, allow it in *System Settings → Privacy & Security*). The log is in
   `~/Library/Application Support/Candela/update.log`.
 - **The portable Windows app** and `node server.js`: the notice links to the download.
 - **iPhone and iPad**: apps installed from Xcode can only be updated from Xcode. On your Mac, `git pull`,

@@ -170,11 +170,23 @@
 
   // ---------- CSV import ----------
   // Accepts typical exports: Date/Time (ISO, "YYYY-MM-DD HH:MM", or unix s/ms), Open, High, Low, Close, [Volume]
+  // Rows with a missing or broken price, or a high/low that doesn't contain the open and close, are skipped and
+  // listed in `rejected` ({ line, reason }); `duplicates` counts rows replaced by a later row with the same time.
   function parseCSV(text) {
     const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     if (lines.length < 2) throw new Error('CSV has no data rows');
     const delim = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
-    const split = (l) => l.split(delim).map((c) => c.replace(/^"|"$/g, '').trim());
+    // cells may be quoted, and a quoted cell may hold the delimiter ("1,234.5")
+    const split = (l) => {
+      const out = [];
+      let cur = '', q = false;
+      for (let i = 0; i < l.length; i++) {
+        const ch = l[i];
+        if (ch === '"') { if (q && l[i + 1] === '"') { cur += '"'; i++; } else q = !q; } else if (ch === delim && !q) { out.push(cur.trim()); cur = ''; } else cur += ch;
+      }
+      out.push(cur.trim());
+      return out;
+    };
     let header = split(lines[0]).map((h) => h.toLowerCase());
     let start = 1;
     const find = (...names) => header.findIndex((h) => names.some((n) => h === n || h.startsWith(n)));
@@ -192,20 +204,43 @@
       const t = Date.parse(s.includes('T') || /[zZ+]/.test(s) ? s : s.replace(' ', 'T'));
       return isNaN(t) ? Date.parse(s) : t;
     };
-    const num = (s) => +String(s).replace(/[^0-9eE.+-]/g, '');
-    const bars = [];
+    // a number, or NaN: an empty cell is not 0. With ";" between columns a comma is the decimal mark
+    // (1234,5); otherwise commas group thousands (1,234.5).
+    const num = (x) => {
+      let v = String(x == null ? '' : x).trim().replace(/[\s$€£¥'_]/g, '');
+      if (!/\d/.test(v)) return NaN;
+      v = delim === ';' && !v.includes('.') ? v.replace(',', '.') : v.replace(/,/g, '');
+      return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v) ? +v : NaN;
+    };
+    const byTime = new Map(), rejected = [];
+    let duplicates = 0;
+    const NAMES = { o: 'open', h: 'high', l: 'low', c: 'close' };
     for (let k = start; k < lines.length; k++) {
-      const c = split(lines[k]);
-      const b = { t: parseTime(c[iT]), o: num(c[iO]), h: num(c[iH]), l: num(c[iL]), c: num(c[iC]), v: iV >= 0 && c[iV] != null ? num(c[iV]) || 0 : 0 };
-      if (isFinite(b.t) && isFinite(b.o) && isFinite(b.h) && isFinite(b.l) && isFinite(b.c)) bars.push(b);
+      const c = split(lines[k]), line = k + 1;
+      const b = { t: parseTime(c[iT] || ''), o: num(c[iO]), h: num(c[iH]), l: num(c[iL]), c: num(c[iC]), v: 0 };
+      const bad = ['o', 'h', 'l', 'c'].find((f) => !(b[f] > 0));
+      let why = null;
+      if (!isFinite(b.t)) why = `the date "${String(c[iT] || '').slice(0, 30)}" isn't a date`;
+      else if (bad) why = `the ${NAMES[bad]} is ${c[{ o: iO, h: iH, l: iL, c: iC }[bad]] ? `"${String(c[{ o: iO, h: iH, l: iL, c: iC }[bad]]).slice(0, 20)}", not a price above 0` : 'empty'}`;
+      else if (b.h < Math.max(b.o, b.c, b.l) * (1 - 1e-9)) why = 'the high is below the open, low or close';
+      else if (b.l > Math.min(b.o, b.c, b.h) * (1 + 1e-9)) why = 'the low is above the open, high or close';
+      if (why) { rejected.push({ line, reason: why }); continue; }
+      if (iV >= 0 && c[iV] != null && c[iV] !== '') { const v = num(c[iV]); b.v = v >= 0 ? v : 0; }
+      // two rows for one time: the later row in the file is kept (an updated export appended to an older one)
+      if (byTime.has(b.t)) duplicates++;
+      byTime.set(b.t, b);
     }
-    if (bars.length < 2) throw new Error('Could not find OHLC rows in the CSV');
+    const bars = [...byTime.values()];
+    if (bars.length < 2) {
+      const first = rejected[0];
+      throw new Error(first ? `No usable rows: ${rejected.length} rows were skipped (line ${first.line}: ${first.reason})` : 'Could not find OHLC rows in the CSV');
+    }
     bars.sort((a, b) => a.t - b.t);
     // Guess the bar interval from the median spacing
     const gaps = [];
     for (let i = 1; i < bars.length; i++) gaps.push(bars[i].t - bars[i - 1].t);
     gaps.sort((a, b) => a - b);
-    return { bars, interval: gaps[Math.floor(gaps.length / 2)] || 86400e3 };
+    return { bars, interval: gaps[Math.floor(gaps.length / 2)] || 86400e3, rejected, duplicates };
   }
 
   // ---------- stocks, ETFs and forex: Twelve Data (free API key) ----------

@@ -1005,6 +1005,20 @@
   sv('position_entry_bar_index', (s) => (s.pos ? s.entryBar : NaN));
   BV['strategy.long'] = () => 'long'; BV['strategy.short'] = () => 'short';
 
+  // Stop loss / take profit inside one candle. Brackets already working at the open fill at the open when
+  // it gapped past either level (a gap above a long's target is a take profit, not a stop). Inside the
+  // candle the order of the high and the low is unknown, so when both levels are touched the stop counts
+  // first. A bracket placed during the candle (fromOpen false) can't use that candle's earlier open.
+  function bracketExit(long, b, stop, target, fromOpen) {
+    const s = stop > 0, t = target > 0;
+    if (fromOpen) {
+      if (s && (long ? b.o <= stop : b.o >= stop)) return { price: b.o, stop: true };
+      if (t && (long ? b.o >= target : b.o <= target)) return { price: b.o, stop: false };
+    }
+    if (s && (long ? b.l <= stop : b.h >= stop)) return { price: stop, stop: true };
+    if (t && (long ? b.h >= target : b.l <= target)) return { price: target, stop: false };
+    return null;
+  }
   function stratBegin(R) {
     const s = R.strat, b = R.bars[R.i];
     const fee = (s.commission || 0) / 100;
@@ -1022,9 +1036,8 @@
       if (p.enter && !s.pos) { open(p.enter, b.o); s.name = p.name || ''; s.levels = lv; s.exit = ex; }
     }
     if (s.pos && s.levels) {
-      const L = s.pos > 0, { stop, limit } = s.levels;
-      if (stop > 0 && (L ? b.l <= stop : b.h >= stop)) close(L ? Math.min(b.o, stop) : Math.max(b.o, stop));
-      else if (limit > 0 && (L ? b.h >= limit : b.l <= limit)) close(L ? Math.max(b.o, limit) : Math.min(b.o, limit));
+      const x = bracketExit(s.pos > 0, b, s.levels.stop, s.levels.limit, true);
+      if (x) close(x.price);
     }
     const eq = s.cash + (s.pos ? (b.c - s.avg) * s.qty * s.pos : 0);
     s.peak = Math.max(s.peak, eq); s.maxdd = Math.max(s.maxdd, s.peak - eq);

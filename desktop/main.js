@@ -8,6 +8,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, ipcMai
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 
 const MAC = process.platform === 'darwin';
 const APP_ID = 'com.candela.charts'; // must match "appId" in package.json (Windows uses it for notifications)
@@ -16,6 +17,23 @@ const ROOT = path.join(__dirname, '..');
 const icon = (name) => path.join(__dirname, 'icons', name);
 
 let win = null, tray = null, server = null, port = null, quitting = false, stopping = false;
+// the alert server's access token, new each time the app starts: only this app's own window gets it (through
+// the preload, not the address), so other programs on this computer can't use the server's API.
+// BAIZAK_SERVER_TOKEN sets it for the release checks.
+const SERVER_TOKEN = process.env.BAIZAK_SERVER_TOKEN || crypto.randomBytes(32).toString('base64url');
+const appOrigin = () => `http://127.0.0.1:${port}`;
+// a request from the page must come from this app's window, showing the app itself (its top frame on the
+// app's own address), not from anything it navigated to or embedded
+function fromApp(e) {
+  try {
+    const f = e.senderFrame;
+    return !!(win && !win.isDestroyed() && e.sender === win.webContents && f && f === e.sender.mainFrame && new URL(f.url).origin === appOrigin());
+  } catch (err) { return false; }
+}
+// ipcMain.handle / ipcMain.on that refuse anyone else
+const handle = (ch, fn) => ipcMain.handle(ch, (e, ...a) => { if (!fromApp(e)) throw new Error('Not allowed'); return fn(e, ...a); });
+const onSync = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (!fromApp(e)) { e.returnValue = null; return; } fn(e, ...a); });
+const onMsg = (ch, fn) => ipcMain.on(ch, (e, ...a) => { if (fromApp(e)) fn(e, ...a); });
 
 // Your charts, alerts and settings stay in the folder earlier versions used (%APPDATA%\Candela; the app
 // was called Candela before 1.29), so nothing is lost with the new name.
@@ -109,51 +127,66 @@ async function boot() {
   server = require(path.join(ROOT, 'server.js'));
   const dataFile = path.join(app.getPath('userData'), 'server-state.json');
   for (const p of PORTS) {
-    try { port = (await server.start({ port: p, host: '127.0.0.1', dataFile, quiet: true })).port; break; } catch (e) { if (e.code !== 'EADDRINUSE') { fail(e); return; } }
+    try { port = (await server.start({ port: p, host: '127.0.0.1', dataFile, quiet: true, token: SERVER_TOKEN })).port; break; } catch (e) { if (e.code !== 'EADDRINUSE') { fail(e); return; } }
   }
   if (!port) { fail(new Error(`Ports ${PORTS[0]}–${PORTS[PORTS.length - 1]} are all in use by other programs.`)); return; }
 
   // fired alerts → Windows notifications (the server runs even when the window is hidden)
   server.events.on('fired', (ev) => notify(ev.message));
-  ipcMain.on('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
-  ipcMain.on('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
-  ipcMain.on('candela:update-mode', (e) => { e.returnValue = updateMode(); });
-  ipcMain.on('candela:update-auto', (e) => { e.returnValue = autoOn(); });
-  ipcMain.handle('candela:update-start', (_e, version) => startUpdate(version));
-  ipcMain.handle('candela:update-state', () => update);
+  onMsg('candela:notify', (_e, msg) => notify(String(msg || '').slice(0, 500))); // alerts that run in the page itself
+  onSync('candela:version', (e) => { e.returnValue = app.getVersion(); }); // for the "new version available" notice
+  onSync('candela:server-token', (e) => { e.returnValue = SERVER_TOKEN; }); // the alert server's API (js/exchanges.js serverToken)
+  onSync('candela:update-mode', (e) => { e.returnValue = updateMode(); });
+  onSync('candela:update-auto', (e) => { e.returnValue = autoOn(); });
+  handle('candela:update-start', (_e, version) => startUpdate(version));
+  handle('candela:update-state', () => update);
   // the AI connector bridge for Claude Desktop: this app's own binary runs desktop/mcp-stdio.js as Node
-  ipcMain.handle('candela:mcp-bridge', () => ({
+  handle('candela:mcp-bridge', () => ({
     exec: process.platform === 'darwin' && macBundle() ? path.join(macBundle(), 'Contents', 'MacOS', path.basename(process.execPath)) : process.execPath,
     script: app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked', 'desktop', 'mcp-stdio.js') : path.join(__dirname, 'mcp-stdio.js'),
     portable: !!process.env.PORTABLE_EXECUTABLE_DIR, platform: process.platform,
   }));
   // for "Report a problem": the system, and the end of the update log (no keys or tokens are ever written there)
-  ipcMain.handle('candela:diagnostics', () => {
+  handle('candela:diagnostics', () => {
     let log = '';
     try { log = fs.readFileSync(path.join(app.getPath('userData'), 'update.log'), 'utf8').split('\n').filter(Boolean).slice(-15).map((l) => l.slice(0, 400)).join('\n'); } catch (e) { /* no log yet */ }
     const sys = MAC ? `macOS ${process.getSystemVersion()}` : process.platform === 'win32' ? `Windows ${os.release()}` : `${os.type()} ${os.release()}`;
     return { os: `${sys} ${os.arch()}${app.isPackaged ? '' : ', not packaged'}`, electron: process.versions.electron, updateMode: updateMode(), log };
   });
-  ipcMain.on('candela:update-install', () => installUpdate());
+  onMsg('candela:update-install', () => installUpdate());
   autoUpdateSoon(60e3); // then every 4 hours
-  // cloud folder sync (desktop/sync.js): the page says what to save, this only touches "<folder>/Baizak Charts"
+  // cloud folder sync (desktop/sync.js): the page says what to save, this only touches "<folder>/Baizak Charts",
+  // and only in a folder you chose in the folder dialog, or a cloud folder found on this computer
+  // (iCloud Drive, OneDrive, Dropbox, Google Drive); the page can't name any other folder
   const SY = require('./sync.js');
   const guard = (fn) => (...a) => { try { return fn(...a); } catch (e) { return { error: e.message }; } };
-  ipcMain.on('candela:sync-device', (e) => { e.returnValue = SY.device(); });
-  ipcMain.handle('candela:sync-suggest', guard(() => SY.suggest()));
-  ipcMain.handle('candela:sync-pick', async () => {
+  const norm = (f) => (typeof f === 'string' && path.isAbsolute(f) ? path.resolve(f) : null);
+  const approved = () => new Set([...(prefs.syncFolders || []), ...SY.suggest().map((x) => x.path)].map(norm).filter(Boolean));
+  const approve = (f) => { const n = norm(f); if (n && !(prefs.syncFolders || []).includes(n)) { prefs.syncFolders = [...(prefs.syncFolders || []), n].slice(-10); savePrefs(); } return n; };
+  // a folder this computer already synced with before this check existed keeps working (it holds our sync file)
+  const legacy = (n) => { try { return fs.statSync(SY.paths(n).file).isFile(); } catch (e) { return false; } };
+  const folderOk = (f) => {
+    const n = norm(f);
+    if (!n) throw new Error('No sync folder chosen');
+    if (approved().has(n)) return n;
+    if (legacy(n)) return approve(n);
+    throw new Error('Choose the sync folder again (Backup and sync → Choose a folder)');
+  };
+  onSync('candela:sync-device', (e) => { e.returnValue = SY.device(); });
+  handle('candela:sync-suggest', guard(() => SY.suggest()));
+  handle('candela:sync-pick', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Choose your cloud folder (iCloud Drive, OneDrive, Dropbox, Google Drive…)', properties: ['openDirectory', 'createDirectory'] });
-    return r.canceled || !r.filePaths.length ? null : r.filePaths[0];
+    return r.canceled || !r.filePaths.length ? null : approve(r.filePaths[0]);
   });
-  ipcMain.handle('candela:sync-read', guard((_e, folder) => SY.read(folder)));
-  ipcMain.handle('candela:sync-write', guard((_e, folder, text, opts) => SY.write(folder, String(text), opts || {})));
-  ipcMain.on('candela:sync-write-now', (e, folder, text, opts) => { e.returnValue = guard(() => SY.write(folder, String(text), opts || {}))(); }); // when the window closes
-  ipcMain.handle('candela:sync-history', guard((_e, folder) => SY.history(folder)));
-  ipcMain.handle('candela:sync-read-backup', guard((_e, folder, name) => SY.readBackup(folder, name)));
-  ipcMain.handle('candela:sync-open', guard((_e, folder) => shell.openPath(SY.paths(folder).base)));
+  handle('candela:sync-read', guard((_e, folder) => SY.read(folderOk(folder))));
+  handle('candela:sync-write', guard((_e, folder, text, opts) => SY.write(folderOk(folder), String(text), opts || {})));
+  onSync('candela:sync-write-now', (e, folder, text, opts) => { e.returnValue = guard(() => SY.write(folderOk(folder), String(text), opts || {}))(); }); // when the window closes
+  handle('candela:sync-history', guard((_e, folder) => SY.history(folderOk(folder))));
+  handle('candela:sync-read-backup', guard((_e, folder, name) => SY.readBackup(folderOk(folder), name)));
+  handle('candela:sync-open', guard((_e, folder) => shell.openPath(SY.paths(folderOk(folder)).base)));
   // chart snapshots, to paste into a chat. Electron 45 replaced clipboard.writeImage with the web-style
   // clipboard.write([new ClipboardItem(…)]); older versions still have writeImage.
-  ipcMain.handle('candela:copy-image', async (_e, url) => {
+  handle('candela:copy-image', async (_e, url) => {
     const m = /^data:image\/png;base64,(.+)$/.exec(String(url));
     if (!m) return false;
     const png = Buffer.from(m[1], 'base64');
@@ -201,6 +234,9 @@ function createWindow(show) {
   if (prefs.maximized) win.maximize();
   const appOrigin = `http://127.0.0.1:${port}`;
   win.loadURL(appOrigin + '/');
+  // nothing but the app's own page runs in this window: no embedded pages, no permission prompts
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(['notifications', 'clipboard-sanitized-write', 'fullscreen'].includes(perm)));
   win.once('ready-to-show', () => { if (show) win.show(); });
 
   // links to other sites (e.g. "Get a free Twelve Data key") open in the normal browser
@@ -280,7 +316,7 @@ function refreshTrayMenu() {
       label: MAC ? 'Open at login (in the menu bar)' : 'Start with Windows (in the tray)', type: 'checkbox', checked: !!login.openAtLogin,
       click: (item) => { app.setLoginItemSettings(MAC ? { openAtLogin: item.checked, openAsHidden: true } : { ...loginItem(), openAtLogin: item.checked }); refreshTrayMenu(); },
     },
-    ...(updateMode() ? [{
+    ...(updateMode() === 'install' ? [{
       label: 'Update automatically', type: 'checkbox', checked: autoOn(),
       click: (item) => { prefs.autoUpdate = item.checked; savePrefs(); if (item.checked) autoUpdateSoon(3000); },
     }] : []),
@@ -294,20 +330,16 @@ function refreshTrayMenu() {
 // the background and installs it on the next restart: right away when it's only running in the tray (it comes
 // back in the tray), when you click "Restart now", or when you quit it. Tray menu: "Update automatically".
 //  - Windows (installed): electron-updater (the release carries latest.yml).
-//  - Mac: the app isn't signed with an Apple Developer ID, so macOS's own updater won't replace it. It
-//    downloads the new .dmg, and once the app has quit a small script copies the new app over the old one and
-//    opens it again ("replace"). Where it can't (running from the disk image, or from a folder it can't write
-//    to), it opens the .dmg for you to drag into Applications ("download").
+//  - Mac ("download"): the app isn't signed with an Apple Developer ID and notarized, so nothing here could
+//    prove that a downloaded app really comes from us. It never replaces itself: when you click "Download
+//    update" it saves the .dmg in Downloads, marked as downloaded from the internet (quarantine), and opens it
+//    for you to drag into Applications, so macOS checks the new app when it first opens. It doesn't download
+//    on its own; the app says when a new version is out.
 //  - The portable .exe and unpacked runs keep the "download from GitHub" link.
 const RELEASES = 'https://github.com/EigenLayerovich/candela/releases';
 const FEED = () => process.env.BAIZAK_UPDATE_FEED || RELEASES + '/latest/download';
 const macBundle = () => path.resolve(process.execPath, '..', '..', '..'); // …/Baizak Charts.app
-function macCanReplace() {
-  const b = macBundle();
-  if (!/\.app$/.test(b) || b.includes('/AppTranslocation/') || b.startsWith('/Volumes/')) return false;
-  try { fs.accessSync(path.dirname(b), fs.constants.W_OK); fs.accessSync(b, fs.constants.W_OK); return true; } catch (e) { return false; }
-}
-const updateMode = () => (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? null : 'install') : MAC ? (macCanReplace() ? 'replace' : 'download') : null);
+const updateMode = () => (!app.isPackaged ? null : process.platform === 'win32' ? (process.env.PORTABLE_EXECUTABLE_FILE ? null : 'install') : MAC ? 'download' : null);
 const autoOn = () => prefs.autoUpdate !== false;
 const verParts = (v) => String(v || '').split('.').map((x) => parseInt(x, 10) || 0);
 const isNewer = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -358,7 +390,7 @@ async function startUpdate(wanted, auto = false) {
         v = await feedVersion();
         if (!v || !isNewer(v, app.getVersion())) { setUpdate({ state: 'none', version: app.getVersion() }); return update; }
       }
-      await downloadDmg(v, mode === 'download');
+      await downloadDmg(v);
     }
   } catch (e) {
     updLog('update failed:', e && e.stack ? e.stack : e);
@@ -368,11 +400,10 @@ async function startUpdate(wanted, auto = false) {
   if (update.state === 'ready') setTimeout(maybeInstallNow, 2000);
   return update;
 }
-// Mac: the new .dmg. manual: into Downloads and opened in Finder (you drag it into Applications); otherwise
-// kept with the app's data until it's installed
-async function downloadDmg(version, manual) {
+// Mac: the new .dmg, into Downloads and opened in Finder (you drag it into Applications)
+async function downloadDmg(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw Object.assign(new Error('Unknown version'), { friendly: true });
-  const name = `Baizak-Charts-${version}-mac.dmg`, dir = manual ? app.getPath('downloads') : path.join(app.getPath('userData'), 'updates');
+  const name = `Baizak-Charts-${version}-mac.dmg`, dir = app.getPath('downloads');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, name);
   setUpdate({ state: 'downloading', version, percent: 0 });
@@ -392,16 +423,14 @@ async function downloadDmg(version, manual) {
   await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
   if (total && got !== total) throw new Error(`The download stopped early (${got} of ${total} bytes)`);
   fs.renameSync(file + '.part', file);
-  setUpdate({ state: 'ready', version, file, manual: !!manual });
-  if (manual) shell.openPath(file);
-}
-// Mac: once this app has quit, put the new version in place of this one (and open it again)
-function macReplace(relaunch, hidden) {
-  const dir = path.join(app.getPath('userData'), 'updates'), file = path.join(dir, 'install.sh');
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(file, require('./macupdate.js').script({ pid: process.pid, dmg: update.file, app: macBundle(),
-    log: path.join(app.getPath('userData'), 'update.log'), version: update.version, relaunch, hidden }));
-  require('child_process').spawn('/bin/bash', [file], { detached: true, stdio: 'ignore' }).unref();
+  // mark it as downloaded from the internet, as a browser would: macOS then checks the app inside (and asks
+  // you) the first time it opens, instead of trusting it because this app fetched it
+  try {
+    const qv = `0081;${Math.floor(Date.now() / 1000).toString(16)};Baizak Charts;`;
+    require('child_process').execFileSync('/usr/bin/xattr', ['-w', 'com.apple.quarantine', qv, file]);
+  } catch (e) { updLog('could not mark the download as quarantined:', e.message); }
+  setUpdate({ state: 'ready', version, file, manual: true });
+  shell.openPath(file);
 }
 // restart on the new version now (hidden: it comes back in the tray only)
 function installUpdate(hidden = false) {
@@ -411,7 +440,6 @@ function installUpdate(hidden = false) {
   updateLaunched = true;
   if (hidden) try { fs.writeFileSync(startHiddenFile(), '1'); } catch (e) { /* opens with its window then */ }
   quitting = true; // let the window close
-  if (MAC) { macReplace(true, hidden); app.quit(); return; }
   getUpdater().quitAndInstall(true, true); // quietly, then start the new version
 }
 // nobody is looking (only in the tray): restart on the new version right away, back in the tray
@@ -423,13 +451,13 @@ function installOnQuit() {
   if (update.state !== 'ready' || update.manual || updateLaunched || !autoOn()) return false;
   updateLaunched = true;
   updLog('installing on quit', update.version);
-  if (MAC) { macReplace(false); return false; }
   try { getUpdater().quitAndInstall(true, false); return true; } catch (e) { updLog('install on quit failed:', e.message); return false; }
 }
 function autoUpdateSoon(ms) { clearTimeout(autoTimer); autoTimer = setTimeout(autoUpdate, ms); }
 async function autoUpdate() {
   autoUpdateSoon(4 * 3600e3);
-  if (!autoOn() || !updateMode() || process.env.BAIZAK_UPDATE_SELFTEST) return;
+  // only an installer that is checked before it runs updates on its own (Windows); a Mac only hears about it
+  if (!autoOn() || updateMode() !== 'install' || process.env.BAIZAK_UPDATE_SELFTEST) return;
   if (update.state === 'ready') { maybeInstallNow(); return; }
   if (update.state === 'none' || update.state === 'error') update = { state: 'idle' };
   await startUpdate('', true);

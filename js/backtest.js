@@ -69,11 +69,9 @@
       if (pos) {
         pos.peak = Math.max(pos.peak, b.h);
         pos.trough = Math.min(pos.trough, b.l);
-        const L = pos.dir > 0;
-        const stopHit = pos.stopPrice !== undefined && (L ? b.l <= pos.stopPrice : b.h >= pos.stopPrice);
-        const targetHit = pos.targetPrice !== undefined && (L ? b.h >= pos.targetPrice : b.l <= pos.targetPrice);
-        if (stopHit) close(i, L ? Math.min(b.o, pos.stopPrice) : Math.max(b.o, pos.stopPrice), 'Stop loss');
-        else if (targetHit) close(i, L ? Math.max(b.o, pos.targetPrice) : Math.min(b.o, pos.targetPrice), 'Take profit');
+        // every bracket here was set at an earlier close or at this open's entry, so it is working at the open
+        const x = bracketExit(pos.dir > 0, b, pos.stopPrice, pos.targetPrice, true);
+        if (x) close(i, x.price, x.stop ? 'Stop loss' : 'Take profit');
       }
       // 3. equity at this close
       equity[i] = cash + (pos ? (b.c - pos.entryPrice) * pos.qty * pos.dir : 0); // (the entry commission is already paid from cash)
@@ -94,16 +92,32 @@
     return { trades, openTrade, equity, stats: stats(bars, trades, equity, o, commissionPaid, openTrade), options: o };
   }
 
+  // Stop loss / take profit inside one candle. Brackets already working at the open fill at the open when
+  // it gapped past either level (a gap above a long's target is a take profit, not a stop). Inside the
+  // candle the order of the high and the low is unknown, so when both levels are touched the stop counts
+  // first. A bracket placed during the candle (fromOpen false) can't use that candle's earlier open.
+  function bracketExit(long, b, stop, target, fromOpen) {
+    const s = stop > 0, t = target > 0;
+    if (fromOpen) {
+      if (s && (long ? b.o <= stop : b.o >= stop)) return { price: b.o, stop: true };
+      if (t && (long ? b.o >= target : b.o <= target)) return { price: b.o, stop: false };
+    }
+    if (s && (long ? b.l <= stop : b.h >= stop)) return { price: stop, stop: true };
+    if (t && (long ? b.h >= target : b.l <= target)) return { price: target, stop: false };
+    return null;
+  }
   function stats(bars, trades, equity, o, commissionPaid, openTrade) {
     const wins = trades.filter((t) => t.pnl > 0), losses = trades.filter((t) => t.pnl <= 0);
     const grossProfit = wins.reduce((a, t) => a + t.pnl, 0), grossLoss = -losses.reduce((a, t) => a + t.pnl, 0);
     const net = trades.reduce((a, t) => a + t.pnl, 0);
-    // largest peak-to-trough fall of the equity curve
+    // largest peak-to-trough fall of the equity curve, in money and in percent. They're tracked apart: the
+    // largest fall in money isn't always the largest in percent (100 → 80 is 20%, 300 → 270 is 30 but 10%).
     let peak = -Infinity, maxDD = 0, maxDDPct = 0;
     for (const e of equity) {
       if (!isFinite(e)) continue;
       if (e > peak) peak = e;
-      if (peak - e > maxDD) { maxDD = peak - e; maxDDPct = ((peak - e) / peak) * 100; }
+      maxDD = Math.max(maxDD, peak - e);
+      if (peak > 0) maxDDPct = Math.max(maxDDPct, ((peak - e) / peak) * 100);
     }
     const first = bars.find((b) => b), last = bars[bars.length - 1];
     return {

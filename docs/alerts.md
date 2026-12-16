@@ -66,12 +66,15 @@ On Windows, Task Scheduler can start `node server.js` at log-on. A cheap always-
 | --- | --- | --- |
 | `PORT` | `8000` | Port to listen on |
 | `HOST` | `127.0.0.1` | Address to listen on. The default only accepts connections from this computer. |
-| `CANDELA_TOKEN` | (none) | Access token. Required if `HOST` is anything other than this computer; the app asks for it once. |
+| `CANDELA_TOKEN` | (made for you) | Access key for the app's API. Without it, the server makes one on first start, prints it and keeps it in `access-key.txt` next to its data (readable by your user only); the app asks for it once per browser. |
 | `CANDELA_DATA` | `data/server-state.json` | Where alerts, scripts and notification settings are stored |
 
-**Security.** By default the server only listens on your own computer. It never serves its data file
-(which holds your notification tokens, readable only by your user account), refuses requests from
-other websites, and won't listen on a network address without `CANDELA_TOKEN`. To reach it from
+**Security.** By default the server only listens on your own computer. Even there, every request needs the
+access key: any program on a computer can reach its local ports, so being local isn't enough. The key goes
+in a request header, never in the address (live updates use short-lived tickets). The server never serves
+its data file (which holds your notification tokens, readable only by your user account), refuses requests
+from other websites, and won't listen on a network address without `CANDELA_TOKEN`. The desktop apps make a
+new key each time they start and give it only to their own window. To reach it from
 another device, prefer an SSH tunnel or a private VPN over opening a port to the internet; if you do
 expose it, use a long random token and put it behind HTTPS.
 

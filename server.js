@@ -14,7 +14,10 @@
  * Environment:
  *   PORT=8000               port to listen on
  *   HOST=127.0.0.1          address to listen on (only this computer by default)
- *   CANDELA_TOKEN=…         access token; required when HOST is not a loopback address
+ *   CANDELA_TOKEN=…         access token for the app's API. Without it the server makes one, keeps it next to
+ *                           its data (access-key.txt, readable by you only) and prints it: the app asks for it
+ *                           once. The desktop app makes a new one each time it starts and gives it only to its
+ *                           own window.
  *   CANDELA_DATA=…          where alerts, scripts and settings are stored (default: data/server-state.json)
  */
 'use strict';
@@ -634,11 +637,32 @@ function readJson(req) {
   });
 }
 
+// Every API request needs the access token, also from this computer: any program can reach a local port,
+// so being local isn't enough. It goes in the Authorization header, never in the address. Live event streams
+// (EventSource can't send headers) use a short-lived ticket instead: POST /api/ticket, then ?ticket=.
+const sameSecret = (given, want) => { const a = Buffer.from(String(given || '')), b = Buffer.from(String(want || '')); return !!want && a.length === b.length && crypto.timingSafeEqual(a, b); };
+const tickets = new Map(); // ticket → expiry (ms)
+const TICKET_MS = 10 * 60e3;
 function tokenOk(req, url) {
-  if (!TOKEN) return true;
-  const given = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || url.searchParams.get('token') || '';
-  const a = Buffer.from(given), b = Buffer.from(TOKEN);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (sameSecret((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), TOKEN)) return true;
+  // a ticket opens a stream (GET only) for 10 minutes after it was made; a stream that's open stays open
+  const tk = req.method === 'GET' && url.searchParams.get('ticket');
+  if (tk) {
+    const now = Date.now();
+    for (const [k, exp] of tickets) if (exp < now) tickets.delete(k);
+    for (const k of tickets.keys()) if (sameSecret(tk, k)) return true;
+  }
+  return false;
+}
+// the server's own access key when none was given: made once, kept next to the data, readable by you only
+function accessKey() {
+  const file = path.join(path.dirname(DATA_FILE), 'access-key.txt');
+  try { const k = fs.readFileSync(file, 'utf8').trim(); if (k.length >= 32) return k; } catch (e) { /* none yet */ }
+  const k = crypto.randomBytes(24).toString('base64url');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, k + '\n', { mode: 0o600 });
+  try { fs.chmodSync(file, 0o600); } catch (e) { /* Windows */ }
+  return k;
 }
 
 function serveStatic(req, res, pathname) {
@@ -649,7 +673,8 @@ function serveStatic(req, res, pathname) {
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, 'Not found');
     // Server-Timing lets the page see that it was served by the alert server (no extra request needed)
-    res.writeHead(200, { 'content-type': STATIC_TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'server-timing': 'candela;desc="alert-server"' });
+    // (index.html also carries a Content-Security-Policy; frame-ancestors only works as a header: no other site can frame the app)
+    res.writeHead(200, { 'content-type': STATIC_TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'server-timing': 'candela;desc="alert-server"', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
     res.end(req.method === 'HEAD' ? undefined : buf);
   });
 }
@@ -659,6 +684,11 @@ async function handleApi(req, res, url) {
   let mm;
   if (p === '/api/status' && m === 'GET') {
     return send(res, 200, { ok: true, app: 'candela-alert-server', version: VERSION, appVersion: APP_VERSION, alerts: db.alerts.filter((a) => a.active).length, channels: channelsConfigured(), uptime: Math.round(process.uptime()) });
+  }
+  if (p === '/api/ticket' && m === 'POST') {
+    const t = crypto.randomBytes(24).toString('base64url');
+    tickets.set(t, Date.now() + TICKET_MS);
+    return send(res, 200, { ticket: t, expiresIn: TICKET_MS });
   }
   if (p === '/api/events' && m === 'GET') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
@@ -777,14 +807,17 @@ async function handleApi(req, res, url) {
     try { return send(res, 200, await globalThis.CandelaWhales.forCoin(coin)); } catch (e) { return send(res, 502, { error: e.message }); }
   }
   // ---- AI connector (mcp.js): settings, and the app window answering tool calls
-  if (p === '/api/mcp' && m === 'GET') return send(res, 200, { enabled: !!db.settings.mcp.enabled, token: db.settings.mcp.token, port: server.address().port });
+  // the connector's token is shown masked; the app reveals it only when you click Show or Copy (POST …/reveal)
+  const mcpInfo = () => ({ enabled: !!db.settings.mcp.enabled, token: db.settings.mcp.token ? maskSecret(db.settings.mcp.token) : '', port: server.address().port });
+  if (p === '/api/mcp' && m === 'GET') return send(res, 200, mcpInfo());
+  if (p === '/api/mcp/reveal' && m === 'POST') return send(res, 200, { token: db.settings.mcp.enabled ? db.settings.mcp.token : '' });
   if (p === '/api/mcp' && m === 'PUT') {
     const b = await readJson(req);
     if (typeof b.enabled === 'boolean') db.settings.mcp.enabled = b.enabled;
     if (b.newToken || (db.settings.mcp.enabled && !db.settings.mcp.token)) db.settings.mcp.token = 'bz_' + crypto.randomBytes(24).toString('base64url');
     saveSoon();
     log('AI connector', db.settings.mcp.enabled ? 'on' : 'off');
-    return send(res, 200, { enabled: db.settings.mcp.enabled, token: db.settings.mcp.token, port: server.address().port });
+    return send(res, 200, mcpInfo());
   }
   if (p === '/api/mcp/hello' && m === 'POST') {
     const b = await readJson(req);
@@ -917,7 +950,8 @@ const server = http.createServer(async (req, res) => {
       // Other websites can't use this API from your browser.
       const origin = req.headers.origin;
       if (origin) { let ok = false; try { ok = new URL(origin).host === req.headers.host; } catch (e) { /* bad origin */ } if (!ok) return send(res, 403, { error: 'Cross-origin requests are not allowed' }); }
-      if (!tokenOk(req, url)) return send(res, 401, { error: 'Access token required' });
+      // without the token, /api/status only says that this is the Baizak Charts server (so the app can ask for it)
+      if (!tokenOk(req, url)) return url.pathname === '/api/status' && req.method === 'GET' ? send(res, 200, { ok: true, app: 'candela-alert-server', needsToken: true }) : send(res, 401, { error: 'Access token required' });
       if (['POST', 'PUT', 'PATCH'].includes(req.method) && !/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(res, 415, { error: 'Send JSON' });
       return await handleApi(req, res, url);
     }
@@ -990,6 +1024,9 @@ function start(opts = {}) {
     return Promise.reject(new Error(`Refusing to listen on ${HOST} without an access token. Anyone who can reach it could read your\n` +
       'alert settings. Set CANDELA_TOKEN to a long random value (the app will ask for it), or keep HOST=127.0.0.1.'));
   }
+  let madeKey = false;
+  if (!TOKEN) { TOKEN = accessKey(); madeKey = true; }
+  if (TOKEN.length < 16) return Promise.reject(new Error('The access token (CANDELA_TOKEN) is too short: use at least 16 random characters.'));
   return new Promise((resolve, reject) => {
     const onError = (e) => reject(e.code === 'EADDRINUSE' ? Object.assign(new Error(`Port ${PORT} is already in use. Try: PORT=8001 node server.js`), { code: e.code }) : e);
     server.once('error', onError);
@@ -1008,6 +1045,7 @@ function start(opts = {}) {
       if (!opts.quiet) {
         const shown = HOST === '127.0.0.1' || HOST === '::1' ? 'localhost' : HOST;
         log(`Baizak Charts is running at http://${shown}:${port}`);
+        if (madeKey) log(`Access key (the app asks for it once): ${TOKEN}   (also in ${path.join(path.dirname(DATA_FILE), 'access-key.txt')})`);
         log(`${db.alerts.filter((a) => a.active).length} active alert(s); notifications: ${channelsConfigured().join(', ') || 'none set up yet (open the app → Alerts → Server)'}`);
         log('Leave this running to keep alerts working with the browser closed. Ctrl+C to stop.');
       }

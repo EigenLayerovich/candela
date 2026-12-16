@@ -14,7 +14,13 @@
   const TF = MD.TF;
   const inBrowser = typeof document !== 'undefined';
   let proxyBase = null; // e.g. "/api/proxy" when the page is served by the Baizak Charts server
-  let proxyToken = '';
+  // the alert server's access token: the desktop app hands its window a new one each session; with
+  // node server.js you enter the key it printed once (kept in this browser)
+  const serverToken = () => {
+    const d = typeof window !== 'undefined' && window.candelaDesktop && window.candelaDesktop.serverToken;
+    if (d) return d;
+    try { return localStorage.getItem('candela.serverToken') || ''; } catch (e) { return ''; }
+  };
 
   const err = (msg, extra) => Object.assign(new Error(msg), extra || {});
 
@@ -28,7 +34,8 @@
     if (!r.ok && !j.data && !j.result) throw err(`${ex.name}: ${j.message || j.msg || j.error || 'HTTP ' + r.status}`, { fatal: r.status === 400 || r.status === 404 });
     return j;
   }
-  const viaProxy = (url) => fetch(`${proxyBase}?url=${encodeURIComponent(url)}${proxyToken ? '&token=' + encodeURIComponent(proxyToken) : ''}`);
+  // (the token goes in a header, never in the address)
+  const viaProxy = (url) => { const t = serverToken(); return fetch(`${proxyBase}?url=${encodeURIComponent(url)}`, t ? { headers: { authorization: 'Bearer ' + t } } : undefined); };
 
   async function get(ex, url) {
     if (!inBrowser || ex.cors === true) return readJSON(await fetch(url), ex);
@@ -1195,7 +1202,7 @@
     if (MD.isBStock && MD.isBStock(sym)) return sym.replace(/USDT$/, '');
     return sym.replace(/^(CSV|TD):/, '').replace(/@.*$/, '');
   }
-  const setProxy = (base, token = '') => { proxyBase = base; proxyToken = token; };
+  const setProxy = (base) => { proxyBase = base; };
 
 
   // ---------------------------------------------------------------- order books and trades (Binance, Bybit)
@@ -1380,7 +1387,7 @@
   // for other modules (derivatives data): a GET with the same CORS fallback, and Hyperliquid's info endpoint
   const getJSON = (url, name, cors = 'unknown') => get({ name, cors }, url);
   const hlInfo = (body) => hlPost(HYPERLIQUID, body);
-  Object.assign(MD, { assetClass, loadedPairs, classLabel, METALS, flowFor, EXCHANGES, exchangeOf, exDisplay, displayName, exPairs: pairs, searchPairs, samePairs, baseQuote, ticker, setProxy, getJSON, hlInfo, exSocket: socket });
+  Object.assign(MD, { assetClass, loadedPairs, classLabel, METALS, flowFor, EXCHANGES, exchangeOf, exDisplay, displayName, exPairs: pairs, searchPairs, samePairs, baseQuote, ticker, setProxy, serverToken, getJSON, hlInfo, exSocket: socket });
   MD.registerSource((sym) => !!parse(sym), {
     tfs: (sym) => Object.keys(parse(sym).ex.tfs),
     history: (sym, tf, opts) => { const s = parse(sym); return s.ex.history(s.b, s.q, tf, opts); },

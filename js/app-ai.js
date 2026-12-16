@@ -231,15 +231,29 @@ async function openAiConnector() {
       h('button', { class: 'btn' + (cfg.enabled ? '' : ' primary'), onclick: () => set({ enabled: !cfg.enabled }) }, cfg.enabled ? 'Turn off' : 'Turn on')));
     if (!cfg.enabled) return;
     const url = `http://127.0.0.1:${cfg.port}/mcp`;
+    // the token stays hidden (••••1234) until you click Show token or Copy, which ask the server for it
+    const MASK = cfg.token, TOKEN_MARK = '@@TOKEN@@';
+    let real = null;
+    const reveal = async () => { if (!real) real = (await srvApi('POST', '/api/mcp/reveal', {})).token; return real; };
+    const shown = (txt) => txt.split(TOKEN_MARK).join(real || MASK);
     const bridge = window.candelaDesktop && window.candelaDesktop.mcpBridge ? await window.candelaDesktop.mcpBridge().catch(() => null) : null;
     const desktopCfg = { mcpServers: { 'baizak-charts': bridge
-      ? { command: bridge.exec, args: [bridge.script], env: { ELECTRON_RUN_AS_NODE: '1', BAIZAK_MCP_URL: url, BAIZAK_MCP_TOKEN: cfg.token } }
-      : { command: 'node', args: ['<folder of Baizak Charts>/desktop/mcp-stdio.js'], env: { BAIZAK_MCP_URL: url, BAIZAK_MCP_TOKEN: cfg.token } } } };
+      ? { command: bridge.exec, args: [bridge.script], env: { ELECTRON_RUN_AS_NODE: '1', BAIZAK_MCP_URL: url, BAIZAK_MCP_TOKEN: TOKEN_MARK } }
+      : { command: 'node', args: ['<folder of Baizak Charts>/desktop/mcp-stdio.js'], env: { BAIZAK_MCP_URL: url, BAIZAK_MCP_TOKEN: TOKEN_MARK } } } };
+    const boxes = [];
     const codeBox = (txt) => {
-      const pre = h('pre', { class: 'ai-code' }, txt);
-      const copy = h('button', { class: 'btn small', onclick: async () => { try { await navigator.clipboard.writeText(txt); copy.textContent = 'Copied'; setTimeout(() => (copy.textContent = 'Copy'), 1500); } catch (e) { toast('Select the text and copy it', 'warn'); } } }, 'Copy');
+      const pre = h('pre', { class: 'ai-code' }, shown(txt));
+      boxes.push([pre, txt]);
+      const copy = h('button', { class: 'btn small', onclick: async () => {
+        try { await reveal(); } catch (e) { toast('Could not read the token: ' + e.message, 'error'); return; }
+        try { await navigator.clipboard.writeText(shown(txt)); copy.textContent = 'Copied'; setTimeout(() => (copy.textContent = 'Copy'), 1500); } catch (e) { pre.textContent = shown(txt); toast('Select the text and copy it', 'warn'); }
+      } }, 'Copy');
       return h('div', { class: 'ai-codewrap' }, pre, copy);
     };
+    const showBtn = h('button', { class: 'btn', onclick: async () => {
+      if (real) { real = null; showBtn.textContent = 'Show token'; } else { try { await reveal(); showBtn.textContent = 'Hide token'; } catch (e) { toast(e.message, 'error'); return; } }
+      for (const [pre, txt] of boxes) pre.textContent = shown(txt);
+    } }, 'Show token');
     const cfgPath = bridge && bridge.platform === 'darwin' ? '~/Library/Application Support/Claude/claude_desktop_config.json' : '%APPDATA%\\Claude\\claude_desktop_config.json';
     body.append(
       h('h3', {}, 'Claude Desktop'),
@@ -247,13 +261,13 @@ async function openAiConnector() {
       bridge && bridge.portable ? h('p', { class: 'warn-text' }, 'This is the portable version, which moves every time it starts: for Claude Desktop, install Baizak Charts with the Setup file.') : '',
       codeBox(JSON.stringify(desktopCfg, null, 2)),
       h('h3', {}, 'Claude Code'),
-      codeBox(`claude mcp add --transport http baizak-charts ${url} --header "Authorization: Bearer ${cfg.token}"`),
+      codeBox(`claude mcp add --transport http baizak-charts ${url} --header "Authorization: Bearer ${TOKEN_MARK}"`),
       h('h3', {}, 'Other apps (Cursor, Windsurf, …)'),
       h('p', {}, 'Address and header for an MCP server over HTTP:'),
-      codeBox(`${url}\nAuthorization: Bearer ${cfg.token}`),
+      codeBox(`${url}\nAuthorization: Bearer ${TOKEN_MARK}`),
       h('div', { class: 'ai-row' },
         h('span', { class: 'muted' }, 'Baizak Charts has to be running (the window can stay hidden). The token lets any program on this computer that has it use the connector; make a new one to lock out the old one.'),
-        h('button', { class: 'btn', onclick: () => set({ newToken: true }) }, 'New token')),
+        showBtn, h('button', { class: 'btn', onclick: () => set({ newToken: true }) }, 'New token')),
     );
   };
   render();

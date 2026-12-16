@@ -37,8 +37,10 @@ the *Account* tab).
   positions or orders in by itself). Commission defaults to 0.05% per fill. Leverage 1 means positions can be
   worth up to your equity; raise it in the Account tab. Buying while short reduces the short first.
 - **In Bar Replay** the replaying chart trades on its own practice account (shown as *Replay practice*):
-  orders, stops and targets fill candle by candle (at the order's price, or at the open if the candle gaps
-  past it; a stop counts before a target in the same candle). When the replay ends you get the results:
+  orders, stops and targets fill candle by candle: at their price, or at the open if the candle opens past
+  it (a candle that opens above a long's target is a take profit at the open, even if it then falls to the
+  stop). If both are touched inside one candle, the stop counts. A stop or target placed by an order that
+  fills during the candle is only checked at its own price, never at that candle's earlier open. When the replay ends you get the results:
   return, win rate, every fill, and a button to save the summary to your journal.
 
 Everything is saved in the browser (or the Windows app). It is practice only: real fills differ (spread,
@@ -63,7 +65,9 @@ sell crossunder(fast, slow)
   (% per order), `stop` loss and take profit `target` (% from the entry; 0 = off), and `slippage` (% per fill:
   buys fill that much higher, sells that much lower).
 - Rules are checked when a candle closes and orders fill at the next candle's open, so the test never looks
-  ahead. Stops and targets are checked inside each candle; if one candle touches both, the stop counts.
+  ahead. Stops and targets are checked at each candle's open first (a gap past either fills there), then
+  inside the candle; if one candle touches both, the stop counts. *Max drawdown* in money and in percent are
+  each the largest on their own (the biggest fall in money isn't always the biggest in percent).
 
 Add a strategy to a chart and the **Strategy Tester** opens below it (or click **Strategy** at the top):
 *Overview* (net profit, win rate, profit factor, max drawdown, average trade, buy & hold, commission, and

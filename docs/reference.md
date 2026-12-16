@@ -27,7 +27,7 @@ The project's files, and the limits to know about.
 - `mcp.js`: the AI connector (an MCP server inside the alert server); `desktop/mcp-stdio.js` bridges it for
   Claude Desktop, and `js/app-ai.js` answers its requests about watchlists, charts and drawings in the app
 - `desktop/`: the Windows and Mac app (Electron): `main.js` (window, tray, notifications, updates),
-  `preload.js`, `sync.js` (cloud folder sync), `macupdate.js` (the Mac app replacing itself with an update), icons
+  `preload.js`, `sync.js` (cloud folder sync), icons
 - `ios/`: the iPhone and iPad app (Xcode): `WebViewController.swift` (the page and what it can ask of the
   phone), `LocalScheme.swift` (serves the app, relays market data), `CloudSync.swift` (cloud folder sync)
 - `js/app-*.js`: the app shell, in 16 files loaded in order, with `js/i18n.js` (the interface languages) after core (core, slots, layout-ui, toolbar-dialogs, search,

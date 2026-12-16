@@ -8,7 +8,7 @@
   const isIB = (sym) => RE.test(sym || '');
   const ibParse = (sym) => { const m = RE.exec(sym || ''); return m ? { secType: m[1], label: m[2], conId: +m[3] } : null; };
 
-  const token = () => { try { return localStorage.getItem('candela.serverToken') || ''; } catch (e) { return ''; } };
+  const token = () => window.MarketData.serverToken();
   // only a page served by the Baizak Charts server can reach IB Gateway
   const served = () => {
     if (typeof location === 'undefined' || location.protocol === 'file:') return false;
@@ -48,19 +48,33 @@
   // live candles over server-sent events; the browser reconnects by itself if the server restarts
   function stream(sym, tf, onBar, onStatus) {
     if (!served()) { onStatus && onStatus('error', NEEDS_SERVER); return () => {}; }
-    const t = token();
-    const es = new EventSource(`/api/ibkr/stream?sym=${encodeURIComponent(sym)}&tf=${tf}` + (t ? '&token=' + encodeURIComponent(t) : ''));
+    // EventSource can't send the token: a short-lived ticket opens the stream, and a new one reopens it if
+    // it closes (a server restart, or a reconnect after the ticket ran out)
+    let es = null, stopped = false, retry = null;
+    const open = async () => {
+      let tk = '';
+      try { tk = (await api('POST', '/api/ticket', {})).ticket; } catch (e) { if (!stopped) retry = setTimeout(open, 10000); return; }
+      if (stopped) return;
+      es = new EventSource(`/api/ibkr/stream?sym=${encodeURIComponent(sym)}&tf=${tf}&ticket=${encodeURIComponent(tk)}`);
+      wire(es);
+    };
     onStatus && onStatus('connecting');
-    es.onmessage = (e) => { try { const b = JSON.parse(e.data); if (b && b.t) onBar(b); } catch (err) { /* ignore */ } };
-    es.addEventListener('status', (e) => {
-      try {
-        const { st, msg } = JSON.parse(e.data);
-        // IBKR problems (no market data subscription, gateway logged out) keep the chart, with the reason on hover
-        onStatus && onStatus(st === 'error' ? 'reconnecting' : st, msg || undefined);
-      } catch (err) { /* ignore */ }
-    });
-    es.onerror = () => { onStatus && onStatus('reconnecting', 'Lost the connection to the Baizak Charts server'); };
-    return () => es.close();
+    open();
+    return () => { stopped = true; clearTimeout(retry); if (es) es.close(); };
+    function wire(es) {
+      es.onmessage = (e) => { try { const b = JSON.parse(e.data); if (b && b.t) onBar(b); } catch (err) { /* ignore */ } };
+      es.addEventListener('status', (e) => {
+        try {
+          const { st, msg } = JSON.parse(e.data);
+          // IBKR problems (no market data subscription, gateway logged out) keep the chart, with the reason on hover
+          onStatus && onStatus(st === 'error' ? 'reconnecting' : st, msg || undefined);
+        } catch (err) { /* ignore */ }
+      });
+      es.onerror = () => {
+        onStatus && onStatus('reconnecting', 'Lost the connection to the Baizak Charts server');
+        if (es.readyState === 2 && !stopped) { clearTimeout(retry); retry = setTimeout(open, 3000); } // closed for good: new ticket
+      };
+    }
   }
 
   MD.registerSource(isIB, { tfs: () => TFS, history, stream });

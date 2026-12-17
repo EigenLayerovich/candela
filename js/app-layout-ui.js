@@ -291,6 +291,8 @@ function buildHeader() {
 
   $('#symbolBtn').addEventListener('click', () => openSymbolSearch());
   $('#status').addEventListener('click', () => { if (['needskey', 'limit', 'polling'].includes(active.status)) openStockSettings(); });
+  // chart type: a menu with an icon for each type (the <select> stays, hidden, as the value everything reads)
+  buildChartTypeMenu();
   $('#chartType').addEventListener('change', (e) => {
     active.cfg.chartType = e.target.value;
     active.chart.setChartType(e.target.value);
@@ -356,6 +358,90 @@ function buildHeader() {
   $('#layoutBtn').addEventListener('click', toggleLayoutMenu);
 }
 
+// ---- the chart type menu: icons (Baizak Charts' own, 24×24), grouped like the types they are
+const CT_ICONS = {
+  candles: '<path d="M8 3v4M8 17v4M16 4v3M16 15v5"/><rect x="5.5" y="7" width="5" height="10" rx=".6" fill="currentColor"/><rect x="13.5" y="7" width="5" height="8" rx=".6" fill="currentColor"/>',
+  hollow: '<path d="M8 3v4M8 17v4M16 4v3M16 15v5"/><rect x="5.5" y="7" width="5" height="10" rx=".6"/><rect x="13.5" y="7" width="5" height="8" rx=".6"/>',
+  volcandles: '<path d="M6 4v3M6 17v3M15.5 3v3M15.5 18v3"/><rect x="4.5" y="7" width="3" height="10" rx=".5"/><rect x="11" y="6" width="9" height="12" rx=".6"/>',
+  heikin: '<path d="M5 13v-2M5 20v-1M12 9V7M12 17v-1M19 5V3M19 13v-1"/><rect x="3.2" y="13" width="3.6" height="6" rx=".5" fill="currentColor"/><rect x="10.2" y="9" width="3.6" height="7" rx=".5" fill="currentColor"/><rect x="17.2" y="5" width="3.6" height="7" rx=".5" fill="currentColor"/>',
+  bars: '<path d="M8 3v17M5 7h3M8 15h3M16 4v15M13 13h3M16 8h3"/>',
+  line: '<path d="M3 17l5-6 4 3 8-9"/>',
+  stepline: '<path d="M3 18h5v-6h5V7h8"/>',
+  area: '<path d="M3 17l5-6 4 3 8-9V20H3z" fill="currentColor" opacity=".22" stroke="none"/><path d="M3 17l5-6 4 3 8-9"/>',
+  baseline: '<path d="M3 12h18" stroke-dasharray="1.5 2.5"/><path d="M3 16l4-6 4 5 4-9 6 10"/>',
+  hilo: '<rect x="4.5" y="5" width="4" height="11" rx=".5"/><rect x="10.5" y="9" width="4" height="10" rx=".5"/><rect x="16.5" y="3" width="4" height="9" rx=".5"/>',
+  footprint: '<path d="M6 3v18"/><rect x="4" y="6" width="4" height="12" rx=".5"/><path d="M11 7.5h9M11 10.5h6M11 13.5h9M11 16.5h5"/>',
+  tpo: '<path d="M4 3v18h17"/><path d="M8 7h4M8 10.5h9M8 14h12M8 17.5h6"/>',
+  renko: '<rect x="3" y="15" width="5" height="5" rx=".5"/><rect x="9.5" y="9.5" width="5" height="5" rx=".5"/><rect x="16" y="4" width="5" height="5" rx=".5"/>',
+  linebreak: '<rect x="3" y="12" width="5" height="8" rx=".5"/><rect x="9.5" y="5" width="5" height="9" rx=".5" fill="currentColor"/><rect x="16" y="8" width="5" height="7" rx=".5"/>',
+  kagi: '<path d="M3 20h2V9h5v8h4V4h5v11h2"/>',
+  pnf: '<path d="M4 4l4 4M8 4L4 8M4 11l4 4M8 11l-4 4M4 18l2 2M6 18l-2 2"/><circle cx="16.5" cy="8" r="2.4"/><circle cx="16.5" cy="15" r="2.4"/>',
+  range: '<path d="M6 4v10M3 7h3M6 11h3M12 9v10M9 12h3M12 16h3M18 4v10M15 6h3M18 12h3"/>',
+};
+// sections: [heading or '' (a line only), types]
+const CT_GROUPS = [
+  ['', ['candles', 'hollow', 'volcandles', 'heikin', 'bars']],
+  ['', ['line', 'stepline']],
+  ['', ['area', 'baseline']],
+  ['', ['hilo']],
+  ['Order flow', ['footprint', 'tpo']],
+  ['Price-only (no time)', ['renko', 'linebreak', 'kagi', 'pnf', 'range']],
+];
+const ctSvg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${CT_ICONS[k] || CT_ICONS.candles}</svg>`;
+const ctName = (k) => { const o = [...$('#chartType').options].find((x) => x.value === k); return o ? o.textContent : k; };
+function buildChartTypeMenu() {
+  const sel = $('#chartType');
+  const btn = h('button', { id: 'chartTypeBtn', class: 'hbtn ctype-btn', title: 'Chart type', 'aria-haspopup': 'menu', onclick: () => openChartTypeMenu(btn) });
+  sel.hidden = true;
+  sel.after(btn);
+  syncChartTypeBtn();
+}
+function syncChartTypeBtn() {
+  const btn = $('#chartTypeBtn');
+  if (!btn) return;
+  const k = $('#chartType').value || 'candles';
+  if (btn.dataset.type === k) return;
+  btn.dataset.type = k;
+  btn.innerHTML = ctSvg(k);
+  btn.append(h('span', { class: 'ctype-name' }, ctName(k)), h('span', { class: 'ctype-caret', 'aria-hidden': 'true' }, '▾'));
+}
+function openChartTypeMenu(anchor) {
+  const was = document.querySelector('.ctype-menu');
+  closeToolMenu();
+  if (was) return; // a second click closes it
+  const sel = $('#chartType'), cur = sel.value;
+  const menu = h('div', { class: 'tool-menu ctype-menu', role: 'menu' });
+  CT_GROUPS.forEach(([title, keys], gi) => {
+    if (title) menu.appendChild(h('div', { class: 'tm-head' }, title));
+    else if (gi) menu.appendChild(h('div', { class: 'tm-sep' }));
+    for (const k of keys) {
+      if (![...sel.options].some((o) => o.value === k)) continue;
+      const item = h('button', { class: 'tm-item' + (k === cur ? ' on' : ''), role: 'menuitemradio', 'aria-checked': String(k === cur), onclick: () => {
+        menu.remove();
+        if (sel.value !== k) { sel.value = k; sel.dispatchEvent(new Event('change')); }
+      } });
+      item.innerHTML = ctSvg(k);
+      item.append(h('span', { class: 'tm-name' }, ctName(k)));
+      menu.appendChild(item);
+    }
+  });
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+  menu.style.top = r.bottom + 4 + 'px';
+  menu.style.maxHeight = `calc(100vh - ${Math.round(r.bottom) + 12}px)`;
+  menu.querySelector('.tm-item.on')?.focus();
+  const away = (e) => { if (!menu.isConnected) return done(); if (!menu.contains(e.target) && !anchor.contains(e.target)) { menu.remove(); done(); } };
+  const keys = (e) => {
+    if (!menu.isConnected) return done();
+    const items = [...menu.querySelectorAll('.tm-item')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); menu.remove(); anchor.focus(); done(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+  };
+  function done() { document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', keys, true); }
+  setTimeout(() => { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', keys, true); }, 0);
+}
+
 function updateHeader() {
   if (!active) return;
   const sym = active.symbol, tf = active.tf, csv = sym.startsWith('CSV:');
@@ -373,6 +459,7 @@ function updateHeader() {
   more.classList.toggle('active', inMore);
   more.classList.toggle('wide', inMore && tfName(tf).length > 3);
   $('#chartType').value = active.cfg.chartType || 'candles';
+  syncChartTypeBtn();
   $('#brickBtn').hidden = !active.chart.isBrick && !['tpo', 'footprint'].includes(active.cfg.chartType);
   $('#brickBtn').textContent = ['tpo', 'footprint'].includes(active.cfg.chartType) ? 'Rows…' : 'Box…';
   $('#replayBtn').classList.toggle('active', !!active.replay || !!active.chart.picking);

@@ -1144,3 +1144,12 @@ html.phone .cal-row .cal-num { display: none; }
 .glyph-picker .gp-tab.on { color: var(--text); border-top-color: var(--accent); font-weight: 600; }
 
 .ai-row .btn { white-space: nowrap; }
+
+/* chart type menu (an icon for each type) */
+.ctype-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; }
+.ctype-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ctype-btn .ctype-caret { font-size: 10px; color: var(--muted); }
+.ctype-menu { width: 230px; }
+.ctype-menu .tm-item { padding: 7px 12px; }
+.tm-sep { border-top: 1px solid var(--border); margin: 4px 0; }
+@media (max-width: 900px) { .ctype-btn .ctype-name { display: none; } }

@@ -1,4 +1,8 @@
-## New in 1.53.1
+## New in 1.53.2
+
+- **Chart type menu with icons**: each chart type has its own icon, in the menu and on the button, grouped as candles, lines, areas, high-low, order flow and price-only types. On a phone the button shows only the icon.
+
+## In 1.53.1
 
 - **Price axis**: the numbers on the price axis show the price's decimals, like 1,400.00 instead of 1,400.
 

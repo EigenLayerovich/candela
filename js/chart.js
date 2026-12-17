@@ -2576,6 +2576,10 @@
           switch (dr.kind) {
             case 'pan': {
               this.rightOffset = dr.ro - (x - dr.x) / this.spacing;
+              // the chart moves up and down too: dragging more than a few pixels vertically turns the pane's
+              // auto scale off (from the range it showed), as on other charting platforms. Double-click the
+              // price axis, or the A button in its corner, to turn auto scale back on.
+              if (dr.p.auto && Math.abs(y - dr.y) > 5) dr.p.auto = false;
               if (!dr.p.auto) {
                 const span = dr.fmax - dr.fmin, df = ((y - dr.y) / dr.p.h) * span;
                 dr.p.min = this._fi(dr.p, dr.fmin + df);

@@ -1,4 +1,8 @@
-## New in 1.53.2
+## New in 1.53.3
+
+- **Drag the chart in any direction**: dragging moves the chart up and down as well as left and right, without first dragging the price axis. Moving it up or down turns auto-scale off. Double-click the price axis, or click **A** in its corner, to turn it back on.
+
+## In 1.53.2
 
 - **Chart type menu with icons**: each chart type has its own icon, in the menu and on the button, grouped as candles, lines, areas, high-low, order flow and price-only types. On a phone the button shows only the icon.
 

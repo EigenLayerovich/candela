@@ -329,7 +329,7 @@ new value. *Line* joins over missing values; the *with breaks* types leave a gap
 
 | Action | How |
 | --- | --- |
-| Pan | drag the chart, or horizontal scroll |
+| Pan | drag the chart left/right and up/down (moving it up or down turns auto-scale off; double-click the price axis or press **A** in its corner to turn it back on), or horizontal scroll |
 | Zoom time | mouse wheel, or drag the time axis |
 | Zoom price | drag / wheel on the price axis (double-click it to re-enable auto-scale) |
 | Reset view | `Alt+R`, double-click time axis, or the **reset** button |

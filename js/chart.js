@@ -1049,8 +1049,11 @@
         for (let i = a; i <= b; i++) { const x = B[i]; if (closeOnly) take(x.c); else { take(x.h); take(x.l); } }
         if (this._base) for (const c of this.compares) if (c.visible && c._base > 0) for (let i = a; i <= b; i++) if (c.values[i] > 0) take(this._cmpY(c, i));
       }
+      // the price pane fits the candles: lines drawn over them (a 200-week average far above the price) may run
+      // off the top or bottom instead of squeezing the candles flat (Chart settings → "Fit indicators too")
+      const candlesOnly = p === this.main && lo !== Infinity && LOOK.scaleAll !== true;
       for (const ind of this.indicators) {
-        if (ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
+        if (candlesOnly || ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
         for (const pl of ind.def.plots) {
           if (pl.style === 'mark') continue;
           const arr = ind.out[pl.key];
@@ -1987,8 +1990,11 @@
       }
       // indicator last values (collected, then spread apart so they don't overlap)
       this._labels = [];
+      // the price pane fits the candles: lines drawn over them (a 200-week average far above the price) may run
+      // off the top or bottom instead of squeezing the candles flat (Chart settings → "Fit indicators too")
+      const candlesOnly = p === this.main && lo !== Infinity && LOOK.scaleAll !== true;
       for (const ind of this.indicators) {
-        if (ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
+        if (candlesOnly || ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
         for (const pl of ind.def.plots) {
           if (pl.style === 'histogram' || pl.style === 'mark') continue;
           const arr = ind.out[pl.key];

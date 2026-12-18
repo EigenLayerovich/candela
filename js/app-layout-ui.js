@@ -277,6 +277,82 @@ function describeTf(tf) {
   return what;
 }
 
+// ---- the timeframe menu: one button showing the chart's timeframe; the list opens when you click it
+const TF_SECTIONS = [
+  ['s', 'Seconds', ['1s', '5s', '15s', '30s']],
+  ['m', 'Minutes', ['1m', '3m', '5m', '15m', '30m']],
+  ['h', 'Hours', ['1h', '2h', '4h', '6h', '8h', '12h']],
+  ['d', 'Days', ['1d', '3d', '1w', '1M']],
+];
+const TF_UNITS = { s: 'second', m: 'minute', h: 'hour', d: 'day', w: 'week', M: 'month' };
+// "5 minutes", "1 hour", in the interface's language (the browser knows the units' names)
+function tfLong(tf) {
+  const m = /^(\d+)([smhdwM])$/.exec(tf);
+  if (!m) return tfName(tf);
+  try { return new Intl.NumberFormat(state.lang || 'en', { style: 'unit', unit: TF_UNITS[m[2]], unitDisplay: 'long' }).format(+m[1]); } catch (e) { return tfName(tf); }
+}
+function syncTfBtn() {
+  const btn = $('#tfBtn');
+  if (!btn || !active) return;
+  const csv = active.symbol.startsWith('CSV:');
+  btn.firstChild.textContent = csv ? 'CSV' : tfName(active.tf);
+  btn.title = csv ? 'Imported CSV data has a fixed timeframe' : tfLong(active.tf);
+}
+function openTfMenu(anchor) {
+  const was = document.querySelector('.tf-menu');
+  closeToolMenu();
+  if (was) return; // a second click closes it
+  const sym = active.symbol, cur = active.tf;
+  state.tfClosed = Array.isArray(state.tfClosed) ? state.tfClosed : [];
+  const menu = h('div', { class: 'tool-menu tf-menu', role: 'menu' });
+  const close = () => { menu.remove(); };
+  const item = (tf, extra) => {
+    const ok = MD.supportsTf(sym, tf);
+    const b = h('button', { class: 'tm-item' + (tf === cur ? ' on' : '') + (ok ? '' : ' na'), role: 'menuitemradio', 'aria-checked': String(tf === cur),
+      title: ok ? '' : 'Not available for this symbol', onclick: () => { close(); if (tf !== cur) changeTf(tf); } }, h('span', { class: 'tm-name' }, tfLong(tf)));
+    if (extra) b.appendChild(extra);
+    return b;
+  };
+  menu.appendChild(h('button', { class: 'tm-item tf-add', onclick: () => { close(); openCustomTfDialog(); } }, h('span', { class: 'tf-plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'tm-name' }, 'Add custom interval…')));
+  const custom = [...new Set([...state.customTfs, ...(STD_TFS.includes(cur) ? [] : [cur])])].sort(byLength);
+  const sections = [...TF_SECTIONS, ...(custom.length ? [['c', 'Custom', custom]] : [])];
+  for (const [id, title, list] of sections) {
+    const shut = state.tfClosed.includes(id) && !list.includes(cur);
+    const body = h('div', { class: 'tf-sec' + (shut ? ' shut' : '') });
+    const head = h('button', { class: 'tm-head tf-head', 'aria-expanded': String(!shut), onclick: () => {
+      const now = !body.classList.toggle('shut');
+      head.setAttribute('aria-expanded', String(now));
+      state.tfClosed = now ? state.tfClosed.filter((x) => x !== id) : [...state.tfClosed, id];
+      save();
+    } }, h('span', {}, title), h('span', { class: 'tf-chev', 'aria-hidden': 'true' }, '⌃'));
+    for (const tf of list) {
+      // your own timeframes can be removed again
+      const rm = id === 'c' && state.customTfs.includes(tf) ? h('span', { class: 'tf-rm', role: 'button', title: 'Remove from the list', onclick: (e) => {
+        e.stopPropagation();
+        state.customTfs = state.customTfs.filter((x) => x !== tf); save(); fillMoreTfs(); close(); openTfMenu(anchor);
+      } }, '×') : null;
+      body.appendChild(item(tf, rm));
+    }
+    menu.append(head, body);
+  }
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+  menu.style.top = r.bottom + 4 + 'px';
+  menu.style.maxHeight = `calc(100vh - ${Math.round(r.bottom) + 12}px)`;
+  const on = menu.querySelector('.tm-item.on');
+  if (on) { on.scrollIntoView({ block: 'nearest' }); on.focus(); }
+  const away = (e) => { if (!menu.isConnected) return done(); if (!menu.contains(e.target) && !anchor.contains(e.target)) { close(); done(); } };
+  const keys = (e) => {
+    if (!menu.isConnected) return done();
+    const items = [...menu.querySelectorAll('.tf-sec:not(.shut) .tm-item, .tf-add')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); close(); anchor.focus(); done(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = items.length; items[(i + (e.key === 'ArrowDown' ? 1 : n - 1) + n) % n].focus(); }
+  };
+  function done() { document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', keys, true); }
+  setTimeout(() => { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', keys, true); }, 0);
+}
+
 function buildHeader() {
   const g = $('#tfGroup');
   for (const tf of MAIN_TFS) g.appendChild(h('button', { class: 'tf', 'data-tf': tf, onclick: () => changeTf(tf) }, tfName(tf)));
@@ -288,6 +364,11 @@ function buildHeader() {
     else if (v) changeTf(v);
     more.blur();
   });
+  // the buttons and the ⋯ list stay in the page (hidden); one button opens the whole list instead
+  g.hidden = true;
+  more.hidden = true;
+  const tfBtn = h('button', { id: 'tfBtn', class: 'hbtn tf-btn', 'aria-haspopup': 'menu', onclick: () => openTfMenu(tfBtn) }, h('span', { class: 'tf-cur' }, ''), h('span', { class: 'ctype-caret', 'aria-hidden': 'true' }, '▾'));
+  more.after(tfBtn);
 
   $('#symbolBtn').addEventListener('click', () => openSymbolSearch());
   $('#status').addEventListener('click', () => { if (['needskey', 'limit', 'polling'].includes(active.status)) openStockSettings(); });
@@ -460,6 +541,7 @@ function updateHeader() {
   more.classList.toggle('wide', inMore && tfName(tf).length > 3);
   $('#chartType').value = active.cfg.chartType || 'candles';
   syncChartTypeBtn();
+  syncTfBtn();
   $('#brickBtn').hidden = !active.chart.isBrick && !['tpo', 'footprint'].includes(active.cfg.chartType);
   $('#brickBtn').textContent = ['tpo', 'footprint'].includes(active.cfg.chartType) ? 'Rows…' : 'Box…';
   $('#replayBtn').classList.toggle('active', !!active.replay || !!active.chart.picking);

@@ -9,9 +9,13 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   Bybit perpetual futures with funding rate and open interest (see above). **Stocks and ETFs** as Binance bStocks (free, live, no key) or via
   Twelve Data with forex too (free key); see above.
   Scroll or zoom left and older history loads automatically.
-- **Timeframes**: 1m 3m 5m 15m 30m 1H 2H 4H 6H 8H 12H 1D 3D 1W 1M, plus **your own** (2D, 3H, 2W, 45m,
-  3M…): see *Custom timeframes* below. Works on every exchange. **Seconds** (1s, 5s, 15s, 30s in the ⋯ menu,
-  or your own like 10s) on Binance spot pairs, live.
+- **Timeframes**: the timeframe button in the top bar (it shows the chart's, e.g. *4H*) opens the list:
+  seconds, minutes, hours and days (1m 3m 5m 15m 30m 1H 2H 4H 6H 8H 12H 1D 3D 1W 1M), plus **your own**
+  (2D, 3H, 2W, 45m, 3M…): see *Custom timeframes* below. Click a group's heading to fold it away. Works
+  on every exchange. **Seconds** (1s, 5s, 15s, 30s, or your own like 10s) on Binance spot pairs, live.
+- **Price scale fits the candles**: auto-scale fits the candles you see, so a moving average far from the
+  price (a 200-week MA on an altcoin) runs off the chart instead of squeezing the candles flat. To fit the
+  indicators drawn over the price too: Chart settings → *Fit indicators on the price too*.
 - **Indicators on another timeframe**: any built-in indicator can be calculated on a fixed timeframe
   (e.g. a 200-day SMA that stays the same on 4H, weekly or monthly charts); see below.
 - **Multi-chart layouts**: 1 to 16 charts side by side, stacked, or in grids (2×2, 3×2, 4×2, 3×3, 4×3, 4×4, one large + two,
@@ -166,10 +170,10 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
 
 ## Custom timeframes
 
-Open the **⋯** timeframe menu → *Custom…*, or just type a number on the chart (`2` → `2D` → Enter).
+Open the timeframe menu → *Add custom interval…*, or just type a number on the chart (`2` → `2D` → Enter).
 Write a number and a unit: `m` minutes, `H` hours, `D` days, `W` weeks, `M` months; a plain number
 means minutes. Examples: `2D`, `3H`, `12H`, `2W`, `45`, `1M`, `3M` (quarters). Your timeframes are
-listed in the ⋯ menu; remove them in the same dialog.
+listed under *Custom* in the timeframe menu; remove one with its **×** (or in the same dialog).
 
 When an exchange doesn't offer a timeframe, Baizak Charts builds it from smaller candles (a 2D candle from two
 1D candles, a month from daily candles), live updates included. Days start at midnight UTC, weeks on

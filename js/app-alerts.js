@@ -786,6 +786,8 @@ function openChartSettings() {
   check('lastLine', 'Last price line');
   check('countdown', 'Countdown to the candle close');
   check('hoverPct', 'Percent from the last price at the mouse');
+  form.appendChild(h('label', { title: 'Off: the price scale fits the candles, and averages far from the price (like a 200-week MA) can go off the chart. On: it also fits the lines of indicators drawn over the price.' },
+    h('span', {}, 'Fit indicators on the price too'), (() => { const cb = h('input', { type: 'checkbox' }); cb.checked = L.scaleAll === true; cb.addEventListener('change', () => { L.scaleAll = cb.checked; applyLook(); }); return cb; })()));
   form.appendChild(h('div', { class: 'list-group' }, 'Time'));
   const zone = h('select', {}, ZONES.map(([v, label]) => h('option', { value: v }, label)));
   zone.value = state.timeZone || 'local';

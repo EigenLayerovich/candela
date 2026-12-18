@@ -1,4 +1,9 @@
-## New in 1.53.3
+## New in 1.54.0
+
+- **Timeframe menu**: one button in the top bar shows the chart's timeframe, and clicking it opens the whole list: seconds, minutes, hours, days and your own, with *Add custom interval…* at the top. It replaces the row of timeframe buttons. You can fold away groups you don't use.
+- **The price scale fits the candles**: long moving averages far from the price (like a 200-week MA on an altcoin) no longer squeeze the candles into a thin line. They run off the chart instead. To fit them too, turn on Chart settings → *Fit indicators on the price too*.
+
+## In 1.53.3
 
 - **Drag the chart in any direction**: dragging moves the chart up and down as well as left and right, without first dragging the price axis. Moving it up or down turns auto-scale off. Double-click the price axis, or click **A** in its corner, to turn it back on.
 

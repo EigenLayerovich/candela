@@ -61,6 +61,11 @@ class Slot {
     };
     c.askText = (v) => askText('Text note', v, 'Type your note');
     c.askFor = (kind, d) => askFor(kind, d);
+    c.onRenderError = (e) => {
+      if (renderErrShown) return;
+      renderErrShown = true;
+      toast(`The chart couldn't be drawn (${String(e && e.message || e).slice(0, 120)}). Please report it: Help → Report a problem.`, 'error', 12000);
+    };
     c.onCrosshairMove = (t) => {
       if (!state.sync.crosshair) return;
       for (const s of slots) if (s !== this) s.chart.setSyncTime(t);
@@ -784,6 +789,7 @@ class Slot {
   }
 }
 let demoWarned = false;
+let renderErrShown = false; // (one message per session)
 
 // ---- drawing visibility per timeframe family, and Fibonacci level sets
 const TF_GROUPS = [['m', 'Minutes'], ['h', 'Hours'], ['d', 'Days'], ['w', 'Weeks'], ['M', 'Months']];

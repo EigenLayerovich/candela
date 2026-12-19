@@ -1,4 +1,9 @@
-## New in 1.54.0
+## New in 1.54.1
+
+- **Fixed: charts not showing and not moving with the mouse** (in 1.54.0). Sorry about that. If a chart ever can't be drawn again, the app now says so instead of failing silently.
+- **Favorite timeframes**: star (☆) any timeframe in the timeframe list to keep it as a button in the top bar, like 1H, 4H and 1D to start with. Click the star again to remove it. On a phone, the button shows the chart's timeframe.
+
+## In 1.54.0
 
 - **Timeframe menu**: one button in the top bar shows the chart's timeframe, and clicking it opens the whole list: seconds, minutes, hours, days and your own, with *Add custom interval…* at the top. It replaces the row of timeframe buttons. You can fold away groups you don't use.
 - **The price scale fits the candles**: long moving averages far from the price (like a 200-week MA on an altcoin) no longer squeeze the candles into a thin line. They run off the chart instead. To fit them too, turn on Chart settings → *Fit indicators on the price too*.

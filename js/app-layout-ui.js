@@ -291,11 +291,29 @@ function tfLong(tf) {
   if (!m) return tfName(tf);
   try { return new Intl.NumberFormat(state.lang || 'en', { style: 'unit', unit: TF_UNITS[m[2]], unitDisplay: 'long' }).format(+m[1]); } catch (e) { return tfName(tf); }
 }
+// favorite timeframes: buttons next to the timeframe menu (star them in the list), shortest first
+const favTfs = () => (Array.isArray(state.favTfs) ? state.favTfs : (state.favTfs = ['1h', '4h', '1d'])).filter((tf) => MD.TF[tf] || MD.ensureTf(tf)).sort(byLength);
+function renderTfFavs() {
+  const g = $('#tfGroup');
+  g.innerHTML = '';
+  for (const tf of favTfs()) g.appendChild(h('button', { class: 'tf', 'data-tf': tf, title: tfLong(tf), onclick: () => changeTf(tf) }, tfName(tf)));
+  g.hidden = !g.children.length;
+}
+function toggleFavTf(tf) {
+  const f = favTfs();
+  state.favTfs = f.includes(tf) ? f.filter((x) => x !== tf) : [...f, tf];
+  save();
+  renderTfFavs();
+  updateHeader();
+}
 function syncTfBtn() {
   const btn = $('#tfBtn');
   if (!btn || !active) return;
   const csv = active.symbol.startsWith('CSV:');
-  btn.firstChild.textContent = csv ? 'CSV' : tfName(active.tf);
+  // a favorite shows as its own button: then the menu button is only the arrow
+  const fav = !csv && favTfs().includes(active.tf);
+  btn.classList.toggle('only-caret', fav);
+  btn.firstChild.textContent = csv ? 'CSV' : tfName(active.tf); // (hidden while its favorite button shows, except on a phone)
   btn.title = csv ? 'Imported CSV data has a fixed timeframe' : tfLong(active.tf);
 }
 function openTfMenu(anchor) {
@@ -311,6 +329,17 @@ function openTfMenu(anchor) {
     const b = h('button', { class: 'tm-item' + (tf === cur ? ' on' : '') + (ok ? '' : ' na'), role: 'menuitemradio', 'aria-checked': String(tf === cur),
       title: ok ? '' : 'Not available for this symbol', onclick: () => { close(); if (tf !== cur) changeTf(tf); } }, h('span', { class: 'tm-name' }, tfLong(tf)));
     if (extra) b.appendChild(extra);
+    // ★: keep it in the top bar
+    const starred = favTfs().includes(tf);
+    const star = h('span', { class: 'tm-star' + (starred ? ' on' : ''), role: 'button', title: starred ? 'Remove from favorites' : 'Add to favorites (a button in the top bar)', onclick: (e) => {
+      e.stopPropagation();
+      toggleFavTf(tf);
+      const now = favTfs().includes(tf);
+      star.classList.toggle('on', now);
+      star.textContent = now ? '★' : '☆';
+      star.title = now ? 'Remove from favorites' : 'Add to favorites (a button in the top bar)';
+    } }, starred ? '★' : '☆');
+    b.appendChild(star);
     return b;
   };
   menu.appendChild(h('button', { class: 'tm-item tf-add', onclick: () => { close(); openCustomTfDialog(); } }, h('span', { class: 'tf-plus', 'aria-hidden': 'true' }, '+'), h('span', { class: 'tm-name' }, 'Add custom interval…')));
@@ -355,7 +384,7 @@ function openTfMenu(anchor) {
 
 function buildHeader() {
   const g = $('#tfGroup');
-  for (const tf of MAIN_TFS) g.appendChild(h('button', { class: 'tf', 'data-tf': tf, onclick: () => changeTf(tf) }, tfName(tf)));
+  renderTfFavs();
   const more = $('#tfMore');
   fillMoreTfs();
   more.addEventListener('change', () => {
@@ -364,8 +393,8 @@ function buildHeader() {
     else if (v) changeTf(v);
     more.blur();
   });
-  // the buttons and the ⋯ list stay in the page (hidden); one button opens the whole list instead
-  g.hidden = true;
+  // favorite timeframes (★ in the list) are buttons in the top bar; the ⋯ list stays in the page, hidden:
+  // the timeframe button opens the whole list instead
   more.hidden = true;
   const tfBtn = h('button', { id: 'tfBtn', class: 'hbtn tf-btn', 'aria-haspopup': 'menu', onclick: () => openTfMenu(tfBtn) }, h('span', { class: 'tf-cur' }, ''), h('span', { class: 'ctype-caret', 'aria-hidden': 'true' }, '▾'));
   more.after(tfBtn);

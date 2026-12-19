@@ -1169,3 +1169,13 @@ html.phone .cal-row .cal-num { display: none; }
 .tf-menu .tf-sec.shut { display: none; }
 .tf-menu .tf-rm { margin-left: auto; color: var(--muted); padding: 0 4px; border-radius: 4px; }
 .tf-menu .tf-rm:hover { color: var(--text); background: var(--panel); }
+
+/* favorite timeframes next to the timeframe menu */
+/* the timeframe always shows (narrow screens hide the other buttons' words), except next to its own favorite button */
+.hbtn.tf-btn .tf-cur, .hbtn.tf-btn .ctype-caret { display: inline; }
+@media (min-width: 701px) { .tf-btn.only-caret { min-width: 24px; padding: 0 4px; color: var(--muted); } .hbtn.tf-btn.only-caret .tf-cur { display: none; } }
+.tf-menu .tm-star { margin-left: auto; width: 22px; text-align: center; color: var(--muted); opacity: 0; font-size: 15px; }
+.tf-menu .tf-rm + .tm-star { margin-left: 4px; }
+.tf-menu .tm-item:hover .tm-star, .tf-menu .tm-star.on { opacity: 1; }
+.tf-menu .tm-star.on { color: #F5A623; }
+@media (max-width: 700px) { #tfGroup { display: none !important; } }

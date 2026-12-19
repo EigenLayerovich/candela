@@ -9,7 +9,9 @@ Everything on the chart: features, chart types, timeframes, drawing tools, contr
   Bybit perpetual futures with funding rate and open interest (see above). **Stocks and ETFs** as Binance bStocks (free, live, no key) or via
   Twelve Data with forex too (free key); see above.
   Scroll or zoom left and older history loads automatically.
-- **Timeframes**: the timeframe button in the top bar (it shows the chart's, e.g. *4H*) opens the list:
+- **Timeframes**: your **favorite** timeframes are buttons in the top bar (1H, 4H and 1D to start with):
+  star (☆) any timeframe in the list to add it, click the star again to remove it. The timeframe button
+  next to them (it shows the chart's timeframe when that isn't a favorite) opens the list:
   seconds, minutes, hours and days (1m 3m 5m 15m 30m 1H 2H 4H 6H 8H 12H 1D 3D 1W 1M), plus **your own**
   (2D, 3H, 2W, 45m, 3M…): see *Custom timeframes* below. Click a group's heading to fold it away. Works
   on every exchange. **Seconds** (1s, 5s, 15s, 30s, or your own like 10s) on Binance spot pairs, live.

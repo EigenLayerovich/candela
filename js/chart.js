@@ -399,7 +399,11 @@
       this.resize();
       const loop = () => {
         if (this._dead) return;
-        if (this._dirty) { this._dirty = false; try { this._render(); } catch (e) { console.error(e); } }
+        if (this._dirty) {
+          this._dirty = false;
+          // a drawing error is reported once (not 60 times a second), and the app tells you
+          try { this._render(); this._lastErr = null; } catch (e) { const k = String(e && e.stack || e); if (this._lastErr !== k) { this._lastErr = k; console.error(e); if (this.onRenderError) this.onRenderError(e); } }
+        }
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
@@ -1990,11 +1994,8 @@
       }
       // indicator last values (collected, then spread apart so they don't overlap)
       this._labels = [];
-      // the price pane fits the candles: lines drawn over them (a 200-week average far above the price) may run
-      // off the top or bottom instead of squeezing the candles flat (Chart settings → "Fit indicators too")
-      const candlesOnly = p === this.main && lo !== Infinity && LOOK.scaleAll !== true;
       for (const ind of this.indicators) {
-        if (candlesOnly || ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
+        if (ind.pane !== p || !ind.visible || ind.def.scale === 'volume') continue;
         for (const pl of ind.def.plots) {
           if (pl.style === 'histogram' || pl.style === 'mark') continue;
           const arr = ind.out[pl.key];
